@@ -1,0 +1,7 @@
+.events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.event-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.event-card h3 { font-size: 23px; }
+.event-finance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.event-finance div { min-width: 0; }
+.event-finance span { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+.event-finance strong { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

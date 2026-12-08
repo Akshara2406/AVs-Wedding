@@ -1,0 +1,9 @@
+.invite-card { padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.invite-card.on { background: var(--surface-soft); border-color: var(--rose); }
+.family-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
+.family-head h3 { font-size: 19px; }
+.event-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.check-cell { width: 44px; }
+.check-cell input { width: 20px; height: 20px; accent-color: var(--berry); }
+.bulk-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px; background: var(--surface-tint); border: 1px solid var(--border); border-radius: var(--radius); }
+@media (max-width: 760px) { .responsive .data-table td.check-cell { justify-content: flex-start; } }

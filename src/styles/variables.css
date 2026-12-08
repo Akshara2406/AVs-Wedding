@@ -1,0 +1,95 @@
+/* ==========================================================================
+   Design tokens — warm blush / rose / berry / champagne / soft gold.
+   Values carried over from the original App.css; dark theme preserved.
+   Theme is applied on <html data-theme="light|dark">.
+   ========================================================================== */
+:root {
+  --font-body: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+
+  --page: #fff9f7;
+  --surface: #ffffff;
+  --surface-soft: #fff0ed;
+  --surface-tint: #fce8e5;
+  --text: #38252e;
+  --muted: #7d6770;
+  --border: #f0dfe1;
+  --border-strong: #e3c9ce;
+  --berry: #a63d61;
+  --berry-dark: #87304f;
+  --rose: #d97891;
+  --gold: #a87c3a;
+  --gold-soft: #f7eddb;
+  --success: #3d7358;
+  --success-bg: #edf8f0;
+  --success-border: #d3ead9;
+  --warning: #9a6a1b;
+  --warning-bg: #fff6e0;
+  --warning-border: #f0dcae;
+  --danger: #a33e4b;
+  --danger-bg: #fff0f0;
+  --danger-border: #f3d1d3;
+  --info: #3d6c96;
+  --info-bg: #eef5fb;
+  --info-border: #cfe0ee;
+  --on-berry: #ffffff;
+  --overlay: rgba(56, 37, 46, 0.45);
+  --shadow: 0 12px 35px rgba(91, 42, 59, 0.07);
+  --shadow-lg: 0 24px 60px rgba(91, 42, 59, 0.18);
+  --focus: 0 0 0 3px rgba(166, 61, 97, 0.2);
+
+  --chart-1: #a63d61;
+  --chart-2: #d9a45b;
+  --chart-3: #d97891;
+  --chart-4: #6f9c86;
+  --chart-5: #7d6a9e;
+  --chart-6: #e0b8a0;
+  --chart-7: #5f8aa8;
+  --chart-grid: #f0dfe1;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+
+  --sidebar-w: 256px;
+  --topbar-h: 64px;
+  --bottom-nav-h: 64px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --page: #211a22;
+  --surface: #2d242e;
+  --surface-soft: #392a35;
+  --surface-tint: #46303e;
+  --text: #f8edf0;
+  --muted: #c0aab4;
+  --border: #493642;
+  --border-strong: #5d4655;
+  --berry: #ed91ac;
+  --berry-dark: #d97998;
+  --rose: #e99ab0;
+  --gold: #d8b777;
+  --gold-soft: #443a30;
+  --success: #9bc8a8;
+  --success-bg: #263e32;
+  --success-border: #3e5c49;
+  --warning: #e6c77f;
+  --warning-bg: #443a28;
+  --warning-border: #62532f;
+  --danger: #ffc1c8;
+  --danger-bg: #4a2932;
+  --danger-border: #70404b;
+  --info: #a9cdea;
+  --info-bg: #26384a;
+  --info-border: #3e566d;
+  --on-berry: #2a1620;
+  --overlay: rgba(10, 6, 10, 0.6);
+  --shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --focus: 0 0 0 3px rgba(237, 145, 172, 0.28);
+  --chart-grid: #493642;
+  color-scheme: dark;
+}

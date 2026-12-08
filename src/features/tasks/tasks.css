@@ -1,0 +1,11 @@
+.task-group { margin-top: 24px; }
+.task-group > h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 19px; }
+.task-list { display: flex; flex-direction: column; gap: 10px; }
+.task-card { display: flex; align-items: center; gap: 14px; padding: 13px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.task-card:hover { border-color: var(--rose); }
+.task-card.is-done .task-main strong { color: var(--muted); text-decoration: line-through; }
+.task-check { width: 22px; height: 22px; flex: none; accent-color: var(--berry); cursor: pointer; }
+.task-main { flex: 1; min-width: 0; padding: 0; color: var(--text); background: none; border: 0; text-align: left; }
+.task-main strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+.task-due { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }

@@ -1,0 +1,252 @@
+/* Auth screens — design carried over from the original App.css, now using shared tokens. */
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+
+.auth-decoration {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  min-height: 100vh;
+  padding: 48px 9%;
+  color: #fff9f7;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(255, 220, 209, 0.24), transparent 30%),
+    radial-gradient(circle at 15% 90%, rgba(255, 211, 187, 0.2), transparent 32%),
+    linear-gradient(145deg, #913d5d 0%, #b65370 48%, #d17a89 100%);
+}
+
+.auth-decoration::after {
+  position: absolute;
+  right: -120px;
+  bottom: -170px;
+  width: 440px;
+  height: 440px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 35px rgba(255, 255, 255, 0.035),
+    0 0 0 75px rgba(255, 255, 255, 0.025);
+  content: '';
+  pointer-events: none;
+}
+
+.auth-brand,
+.dashboard-brand,
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.17);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+}
+
+.auth-message {
+  position: relative;
+  z-index: 1;
+  max-width: 490px;
+  margin: auto 0;
+  padding: 65px 0;
+}
+
+.auth-message .eyebrow {
+  color: #ffe2dc;
+}
+
+.auth-message h1 {
+  margin: 18px 0;
+  font-size: clamp(44px, 5.2vw, 72px);
+  line-height: 1.1;
+}
+
+.auth-message h1 span {
+  color: #f7d7b0;
+  font-style: italic;
+}
+
+.auth-message > p:last-child {
+  max-width: 380px;
+  color: rgba(255, 249, 247, 0.85);
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.auth-bottom-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(255, 249, 247, 0.82);
+  font-size: 12px;
+}
+
+.auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 80px 48px;
+  background: var(--page);
+}
+
+.auth-form-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.mobile-brand {
+  display: none;
+}
+
+.auth-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  margin: 0 auto 28px;
+  color: var(--berry);
+  background: var(--surface-tint);
+  border-radius: 16px;
+}
+
+.auth-form-wrap h2,
+.simple-auth-card h2 {
+  margin: 10px 0 8px;
+  font-size: 39px;
+  line-height: 1.2;
+}
+
+.auth-description {
+  margin: 0 0 30px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.auth-form label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.auth-form input {
+  display: block;
+  width: 100%;
+  height: 49px;
+  margin: 0 auto;
+  padding: 0 15px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-form input:focus {
+  border-color: var(--berry);
+  box-shadow: 0 0 0 3px rgba(190, 91, 123, 0.12);
+}
+
+.auth-form input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.secure-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.secure-note svg {
+  color: var(--success);
+}
+
+/* =========================================
+   6. FEEDBACK
+========================================= */
+.simple-auth-card {
+  width: min(100% - 40px, 430px);
+  margin: 12vh auto;
+  padding: 42px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.simple-auth-card .auth-description strong {
+  color: var(--text);
+}
+
+.pending-icon {
+  color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.text-button {
+  display: block;
+  margin: 20px auto 0;
+  padding: 7px;
+  color: var(--berry);
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* =========================================
+   8. DASHBOARD HEADER
+========================================= */
+
+
+.simple-auth-card .btn-block, .auth-form .btn-block { margin-top: 9px; }
+.simple-auth-card { margin: 10vh auto; }
+.auth-form-wrap .feedback, .simple-auth-card .feedback { width: 100%; text-align: left; }
+@media (max-width: 900px) {
+  .auth-layout { grid-template-columns: 1fr; }
+  .auth-decoration { display: none; }
+  .auth-panel { min-height: 100dvh; padding: 32px 22px; }
+  .mobile-brand { display: flex; margin-bottom: 28px; color: var(--berry); }
+  .mobile-brand .brand-mark { color: var(--berry); background: var(--surface-tint); border-color: var(--border); }
+  .auth-form-wrap h2, .simple-auth-card h2 { font-size: 32px; }
+  .simple-auth-card { padding: 30px 22px; margin: 6vh auto; }
+}
