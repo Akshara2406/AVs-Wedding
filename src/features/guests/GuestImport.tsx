@@ -37,7 +37,7 @@ export default function GuestImport({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal size="lg" eyebrow="GUEST MANAGEMENT" title="Import guests from CSV" onClose={onClose} locked={busy}
-      subtitle="Columns: Name (required), Phone, Address, Relation / side, Invite in person (yes/no), Accompanying guests, Notes, RSVP, Events (separate several events with ;). The same name + side + address is treated as one person."
+      subtitle="Columns: Name (required), Contact number, Location, Relation / side, Invite in person (yes/no), Accompanying guests, Notes, RSVP, Events (separate several events with ;). The same name + side + location is treated as one person."
       footer={<>
         <button className="btn btn-secondary" type="button" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" type="button" onClick={() => void doImport()} disabled={busy || valid.length === 0}>{busy ? 'Importing…' : `Import ${valid.length} guest${valid.length === 1 ? '' : 's'}`}</button>
@@ -59,7 +59,7 @@ export default function GuestImport({ onClose }: { onClose: () => void }) {
               <tbody>
                 {rows.slice(0, 200).map((r) => (
                   <tr key={r.line}>
-                    <td>{r.line}</td><td>{r.values.name || '—'}</td><td>{r.values.phone || r.values.address || '—'}</td>
+                    <td>{r.line}</td><td>{r.values.name || '—'}</td><td>{r.values.address || r.values.phone || '—'}</td>
                     <td>{r.eventIds.length} matched{r.unknownEvents.length > 0 && <span className="cell-sub over">Unknown: {r.unknownEvents.join(', ')}</span>}</td>
                     <td>{r.error ? <Badge tone="danger">{r.error}</Badge> : r.matchId ? <Badge tone="info">Updates existing guest</Badge> : r.duplicate ? <Badge tone="warning">Same person as above</Badge> : <Badge tone="success">Ready</Badge>}</td>
                   </tr>

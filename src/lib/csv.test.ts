@@ -25,10 +25,10 @@ describe('csv', () => {
 describe('guest import', () => {
   const events = [ev('e1', 'Engagement'), ev('e2', 'Marriage')]
   const existing = [{ id: 'g', name: 'Old Guest', relation: null, address: null, phone: null } as Guest]
-  const csv = 'Name,Phone,Address,Relation,Accompanying guests,Events,RSVP\nPriya,+91 98765 43210,Chennai,Mom\'s side,2,Engagement,confirmed\nPriya,,Chennai,Mom\'s side,2,Marriage,\n,,,,,,\nBad Phone,abc,,,,Engagement,\nOld Guest,,,,,Marriage,\nRavi,,,,x,Unknown Event,'
+  const csv = 'Name,Phone,Location,Relation,Accompanying guests,Events,RSVP\nPriya,+91 98765 43210,Chennai,Mom\'s side,2,Engagement,confirmed\nPriya,,Chennai,Mom\'s side,2,Marriage,\n,,,,,,\nBad Phone,abc,,,,Engagement,\nOld Guest,,,,,Marriage,\nRavi,,,,x,Unknown Event,'
   const rows = parseGuestCsv(csv, events, existing)
   it('matches events by name and keeps rsvp', () => {
-    expect(rows[0].eventIds).toEqual(['e1', 'e2'])  // second Priya row (same name + side + address) merged in
+    expect(rows[0].eventIds).toEqual(['e1', 'e2'])  // second Priya row (same name + side + location) merged in
     expect(rows[0].values.rsvp_status).toBe('confirmed')
     expect(rows[0].error).toBeNull()
   })
@@ -105,7 +105,7 @@ describe('guest relation / side', () => {
 })
 
 describe('guest identity', () => {
-  it('treats name + side + address as the same person, ignoring case and spacing', () => {
+  it('treats name + side + location as the same person, ignoring case and spacing', () => {
     expect(guestKey(' Priya  Sharma ', "Mom's side", 'Chennai')).toBe(guestKey('priya sharma', "mom's side", ' chennai'))
     expect(guestKey('Priya', "Mom's side", null)).not.toBe(guestKey('Priya', "Dad's side", null))
     expect(guestKey('Priya', null, null)).toBe(guestKey('PRIYA', '', ''))

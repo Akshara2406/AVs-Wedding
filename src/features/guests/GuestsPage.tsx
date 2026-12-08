@@ -8,6 +8,7 @@ import { useConfirm, useToast } from '../../hooks/uiContext'
 import { label } from '../../lib/constants'
 import { guestStats } from '../../lib/stats'
 import { RSVP_STATUSES, type Guest } from '../../types'
+import GuestDetails from './GuestDetails'
 import GuestForm from './GuestForm'
 import GuestImport from './GuestImport'
 import { bulkInvite, deleteGuest, duplicateGroups, mergeDuplicateGuests, exportGuests, exportInvitations, saveGuest, setInvitationSent, type GuestFormValues, type InviteDraft, type SaveResult } from './guestService'
@@ -20,6 +21,7 @@ export default function GuestsPage() {
   const confirm = useConfirm()
   const toast = useToast()
   const [editing, setEditing] = useState<Guest | null | undefined>(undefined)
+  const [viewing, setViewing] = useState<Guest | null>(null)
   const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
   const [event, setEvent] = useState('')
@@ -70,13 +72,13 @@ export default function GuestsPage() {
     const out: { result: SaveResult } = { result: 'created' }
     const ok = await run(async () => { out.result = await saveGuest(editing?.id ?? null, v, d, { guests: data.guests, invitations: data.invitations }) }, undefined)
     if (ok) {
-      toast(out.result === 'merged' ? 'This guest already exists (same name, side and address), so the entry was updated with the new events.' : editing ? 'Guest updated.' : 'Guest added.', 'success')
+      toast(out.result === 'merged' ? 'This guest already exists (same name, side and location), so the entry was updated with the new events.' : editing ? 'Guest updated.' : 'Guest added.', 'success')
       setEditing(undefined)
     }
   }
   const mergeDupes = async () => {
     const extra = dupes.reduce((n, g) => n + g.length - 1, 0)
-    if (await confirm({ title: `Merge ${extra} duplicate entr${extra === 1 ? 'y' : 'ies'}?`, message: 'Guests with the same name, side and address are combined into one entry. Their events are kept and the extra entries are removed. This cannot be undone.', danger: true, confirmLabel: 'Merge duplicates' })) {
+    if (await confirm({ title: `Merge ${extra} duplicate entr${extra === 1 ? 'y' : 'ies'}?`, message: 'Guests with the same name, side and location are combined into one entry. Their events are kept and the extra entries are removed. This cannot be undone.', danger: true, confirmLabel: 'Merge duplicates' })) {
       await run(() => mergeDuplicateGuests(data.guests, data.invitations).then(() => undefined), 'Duplicates merged.')
     }
   }
@@ -104,8 +106,8 @@ export default function GuestsPage() {
     return (
       <tr key={g.id}>
         {canEdit && <td className="check-cell" data-label="Select"><input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${g.name}`} /></td>}
-        <td className="cell-title" data-label="Guest"><span className="cell-main">{g.name}</span><span className="cell-sub">{[g.relation, g.invite_in_person ? 'Invite in person' : ''].filter(Boolean).join(' · ') || 'No side added'}{g.accompanying_guests ? ` · +${g.accompanying_guests}` : ''}</span></td>
-        <td data-label="Contact"><span>{g.phone ?? '—'}</span>{g.address && <span className="cell-sub">{g.address}</span>}</td>
+        <td className="cell-title" data-label="Guest"><button type="button" className="cell-main guest-link" onClick={() => setViewing(g)} aria-label={`View details of ${g.name}`}>{g.name}</button><span className="cell-sub">{[g.relation, g.invite_in_person ? 'Invite in person' : ''].filter(Boolean).join(' · ') || 'No side added'}{g.accompanying_guests ? ` · +${g.accompanying_guests}` : ''}</span></td>
+        <td data-label="Location"><span>{g.address ?? '—'}</span>{g.phone && <span className="cell-sub">{g.phone}</span>}</td>
         <td data-label="Invited to">
           {inv.length === 0 ? <span className="muted">Not invited</span> : (
             <span className="event-chips">{inv.map((i) => {
@@ -130,7 +132,7 @@ export default function GuestsPage() {
   const head = (
     <thead><tr>
       {canEdit && <th className="check-cell"><input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(filtered.map((g) => g.id)))} aria-label="Select all shown" /></th>}
-      <th>Guest</th><th>Contact</th><th>Invited to</th><th>RSVP</th>{canEdit && <th className="right">Actions</th>}
+      <th>Guest</th><th>Location</th><th>Invited to</th><th>RSVP</th>{canEdit && <th className="right">Actions</th>}
     </tr></thead>
   )
 
@@ -175,7 +177,7 @@ export default function GuestsPage() {
       )}
 
       <div className="toolbar" style={{ marginTop: 24 }}>
-        <div className="search"><Search size={16} /><input type="search" placeholder="Search name, phone, address, side…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search guests" /></div>
+        <div className="search"><Search size={16} /><input type="search" placeholder="Search name, location, phone, side…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search guests" /></div>
         <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Filter by event"><option value="">All events</option>{data.events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}<option value="none">Not invited</option></select>
         <select value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} aria-label="Filter by invitation sent"><option value="">Any invitation status</option><option value="unsent">Invitation not sent yet</option><option value="sent">Invitation sent</option></select>
         <select value={rsvp} onChange={(e) => setRsvp(e.target.value)} aria-label="Filter by RSVP"><option value="">Any RSVP</option>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
@@ -201,6 +203,7 @@ export default function GuestsPage() {
       )}
 
       {editing !== undefined && <GuestForm extraRelations={relations.map(([r]) => r)} guest={editing} events={data.events} invitations={data.invitations} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
+      {viewing && <GuestDetails guest={viewing} events={data.events} invitations={data.invitations} canEdit={canEdit} onEdit={() => { setEditing(viewing); setViewing(null) }} onClose={() => setViewing(null)} />}
       {importing && <GuestImport onClose={() => setImporting(false)} />}
     </div>
   )

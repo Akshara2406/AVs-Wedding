@@ -39,7 +39,7 @@ const toCount = (v: string, fallback: number) => {
 export type SaveResult = 'created' | 'updated' | 'merged'
 
 /**
- * Saves a guest. A NEW guest with the same name + side + address as an existing one is merged into that
+ * Saves a guest. A NEW guest with the same name + side + location as an existing one is merged into that
  * guest (its event invitations are added/updated) instead of creating a second entry.
  */
 export async function saveGuest(id: string | null, v: GuestFormValues, drafts: InviteDraft[], ctx: { guests: Guest[]; invitations: Invitation[] }): Promise<SaveResult> {
@@ -84,7 +84,7 @@ export async function saveGuest(id: string | null, v: GuestFormValues, drafts: I
   return match ? 'merged' : id ? 'updated' : 'created'
 }
 
-/** Groups of guests that share name + side + address (so they are the same person entered twice). */
+/** Groups of guests that share name + side + location (so they are the same person entered twice). */
 export function duplicateGroups(guests: Guest[]): Guest[][] {
   const m = new Map<string, Guest[]>()
   for (const g of guests) { const k = guestKey(g.name, g.relation, g.address); m.set(k, [...(m.get(k) ?? []), g]) }
@@ -133,7 +133,7 @@ export async function bulkInvite(guests: Guest[], eventId: string, existing: Inv
 
 // ---------------- CSV ----------------
 
-export const GUEST_CSV_HEADERS = ['Name', 'Phone', 'Address', 'Relation / side', 'Invite in person', 'Accompanying guests', 'Notes', 'RSVP', 'Events']
+export const GUEST_CSV_HEADERS = ['Name', 'Contact number', 'Location', 'Relation / side', 'Invite in person', 'Accompanying guests', 'Notes', 'RSVP', 'Events']
 
 export function downloadTemplate() {
   downloadCsv('guest-import-template.csv', GUEST_CSV_HEADERS, [
@@ -167,14 +167,14 @@ export type ImportRow = {
   error: string | null
   /** Same person already earlier in the file: its events were merged into that row and this one is skipped. */
   duplicate: boolean
-  /** Same name + side + address as a guest already saved: only the missing events are added to them. */
+  /** Same name + side + location as a guest already saved: only the missing events are added to them. */
   matchId: string | null
 }
 
 const HEADER_ALIASES: Record<string, string[]> = {
   name: ['name', 'guest', 'guest name', 'full name'],
   phone: ['phone', 'mobile', 'phone number', 'contact'],
-  address: ['address', 'city'],
+  address: ['location', 'address', 'city', 'place', 'town'],
   in_person: ['invite in person', 'in person', 'invite personally', 'personally'],
   relation: ['relation', 'relation / side', 'relation/side', 'side', 'relationship', 'whose guest'],
   accompanying_guests: ['accompanying guests', 'accompanying', 'plus ones', 'plus one', '+1', 'companions'],

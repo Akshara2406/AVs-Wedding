@@ -29,3 +29,10 @@ button.invite-chip:disabled { opacity: 0.6; cursor: default; }
   .invite-cell { justify-content: flex-start; gap: 8px; }
   .invite-lbl { display: inline; font-size: 13px; }
 }
+
+.detail-list { margin: 0; display: grid; gap: 10px; }
+.detail-list > div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); padding-bottom: 8px; }
+.detail-list dt { color: var(--muted); font-size: 13px; }
+.detail-list dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.guest-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; text-align: left; cursor: pointer; }
+.guest-link:hover { color: var(--berry); text-decoration: underline; }
