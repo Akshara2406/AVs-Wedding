@@ -1,16 +1,16 @@
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CheckCircle2, Clock, Download, Mail, Pencil, Plus, RefreshCw, Search, Trash2, Upload, UserCheck, Users, UserX } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatCard, StatusBadge } from '../../components/common/ui'
 import { useAction } from '../../hooks/useAction'
 import { useAuth } from '../../hooks/authContext'
 import { useWedding } from '../../hooks/dataContext'
-import { useConfirm } from '../../hooks/uiContext'
+import { useConfirm, useToast } from '../../hooks/uiContext'
 import { label } from '../../lib/constants'
 import { guestStats } from '../../lib/stats'
 import { RSVP_STATUSES, type Guest } from '../../types'
 import GuestForm from './GuestForm'
 import GuestImport from './GuestImport'
-import { bulkInvite, deleteGuest, exportGuests, exportInvitations, saveGuest, setInvitationSent, type GuestFormValues, type InviteDraft } from './guestService'
+import { bulkInvite, deleteGuest, duplicateGroups, mergeDuplicateGuests, exportGuests, exportInvitations, saveGuest, setInvitationSent, type GuestFormValues, type InviteDraft, type SaveResult } from './guestService'
 import './guests.css'
 
 export default function GuestsPage() {
@@ -18,6 +18,7 @@ export default function GuestsPage() {
   const { data, loading, loaded, error, reload } = useWedding()
   const { run, busy } = useAction()
   const confirm = useConfirm()
+  const toast = useToast()
   const [editing, setEditing] = useState<Guest | null | undefined>(undefined)
   const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
@@ -25,8 +26,7 @@ export default function GuestsPage() {
   const [rsvp, setRsvp] = useState('')
   const [sentFilter, setSentFilter] = useState('')
   const [relation, setRelation] = useState('')
-  const [group, setGroup] = useState('')
-  const [byFamily, setByFamily] = useState(false)
+  const [inPerson, setInPerson] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulkEvent, setBulkEvent] = useState('')
 
@@ -42,7 +42,7 @@ export default function GuestsPage() {
     for (const g of data.guests) { const r = g.relation?.trim(); if (r) m.set(r, (m.get(r) ?? 0) + 1) }
     return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   }, [data.guests])
-  const groups = useMemo(() => [...new Set(data.guests.map((g) => g.family_group).filter((x): x is string => !!x))].sort(), [data.guests])
+  const dupes = useMemo(() => duplicateGroups(data.guests), [data.guests])
 
   const overallRsvp = (g: Guest) => {
     const inv = invitesOf.get(g.id)
@@ -53,7 +53,7 @@ export default function GuestsPage() {
   }
 
   const filtered = data.guests.filter((g) => {
-    if (q && !`${g.name} ${g.email ?? ''} ${g.phone ?? ''} ${g.family_group ?? ''} ${g.relation ?? ''}`.toLowerCase().includes(q.toLowerCase())) return false
+    if (q && !`${g.name} ${g.phone ?? ''} ${g.address ?? ''} ${g.relation ?? ''}`.toLowerCase().includes(q.toLowerCase())) return false
     if (event === 'none' ? invitesOf.get(g.id)?.length : event && !invitesOf.get(g.id)?.some((i) => i.event_id === event)) return false
     if (rsvp && overallRsvp(g) !== rsvp) return false
     if (sentFilter) {
@@ -61,13 +61,24 @@ export default function GuestsPage() {
       const has = relevant.some((i) => i.invitation_status === (sentFilter === 'sent' ? 'sent' : 'not_sent'))
       if (!has) return false
     }
-    if (group && g.family_group !== group) return false
+    if (inPerson && !g.invite_in_person) return false
     if (relation && (relation === 'none' ? !!g.relation : g.relation !== relation)) return false
     return true
   })
 
   const save = async (v: GuestFormValues, d: InviteDraft[]) => {
-    if (await run(() => saveGuest(editing?.id ?? null, v, d), editing ? 'Guest updated.' : 'Guest added.')) setEditing(undefined)
+    const out: { result: SaveResult } = { result: 'created' }
+    const ok = await run(async () => { out.result = await saveGuest(editing?.id ?? null, v, d, { guests: data.guests, invitations: data.invitations }) }, undefined)
+    if (ok) {
+      toast(out.result === 'merged' ? 'This guest already exists (same name, side and address), so the entry was updated with the new events.' : editing ? 'Guest updated.' : 'Guest added.', 'success')
+      setEditing(undefined)
+    }
+  }
+  const mergeDupes = async () => {
+    const extra = dupes.reduce((n, g) => n + g.length - 1, 0)
+    if (await confirm({ title: `Merge ${extra} duplicate entr${extra === 1 ? 'y' : 'ies'}?`, message: 'Guests with the same name, side and address are combined into one entry. Their events are kept and the extra entries are removed. This cannot be undone.', danger: true, confirmLabel: 'Merge duplicates' })) {
+      await run(() => mergeDuplicateGuests(data.guests, data.invitations).then(() => undefined), 'Duplicates merged.')
+    }
   }
   const remove = async (g: Guest) => {
     if (await confirm({ title: `Delete ${g.name}?`, message: 'The guest and all of their event invitations will be removed. This cannot be undone.', danger: true, confirmLabel: 'Delete guest' })) {
@@ -93,8 +104,8 @@ export default function GuestsPage() {
     return (
       <tr key={g.id}>
         {canEdit && <td className="check-cell" data-label="Select"><input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${g.name}`} /></td>}
-        <td className="cell-title" data-label="Guest"><span className="cell-main">{g.name}</span><span className="cell-sub">{[g.relation, g.family_group].filter(Boolean).join(' · ') || 'No side / family added'}{g.accompanying_guests ? ` · +${g.accompanying_guests}` : ''}</span></td>
-        <td data-label="Contact"><span>{g.phone ?? '—'}</span>{g.email && <span className="cell-sub">{g.email}</span>}</td>
+        <td className="cell-title" data-label="Guest"><span className="cell-main">{g.name}</span><span className="cell-sub">{[g.relation, g.invite_in_person ? 'Invite in person' : ''].filter(Boolean).join(' · ') || 'No side added'}{g.accompanying_guests ? ` · +${g.accompanying_guests}` : ''}</span></td>
+        <td data-label="Contact"><span>{g.phone ?? '—'}</span>{g.address && <span className="cell-sub">{g.address}</span>}</td>
         <td data-label="Invited to">
           {inv.length === 0 ? <span className="muted">Not invited</span> : (
             <span className="event-chips">{inv.map((i) => {
@@ -122,8 +133,6 @@ export default function GuestsPage() {
       <th>Guest</th><th>Contact</th><th>Invited to</th><th>RSVP</th>{canEdit && <th className="right">Actions</th>}
     </tr></thead>
   )
-
-  const famGroups = byFamily ? [...new Set(filtered.map((g) => g.family_group ?? ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b))) : []
 
   return (
     <div className="page">
@@ -166,14 +175,14 @@ export default function GuestsPage() {
       )}
 
       <div className="toolbar" style={{ marginTop: 24 }}>
-        <div className="search"><Search size={16} /><input type="search" placeholder="Search name, phone, email, family…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search guests" /></div>
+        <div className="search"><Search size={16} /><input type="search" placeholder="Search name, phone, address, side…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search guests" /></div>
         <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Filter by event"><option value="">All events</option>{data.events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}<option value="none">Not invited</option></select>
         <select value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} aria-label="Filter by invitation sent"><option value="">Any invitation status</option><option value="unsent">Invitation not sent yet</option><option value="sent">Invitation sent</option></select>
         <select value={rsvp} onChange={(e) => setRsvp(e.target.value)} aria-label="Filter by RSVP"><option value="">Any RSVP</option>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
         {relations.length > 0 && <select value={relation} onChange={(e) => setRelation(e.target.value)} aria-label="Filter by relation or side"><option value="">Any side / relation</option>{relations.map(([r, n]) => <option key={r} value={r}>{r} ({n})</option>)}<option value="none">Not set</option></select>}
-        <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Filter by family"><option value="">All families</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
-        <label className="check"><input type="checkbox" checked={byFamily} onChange={(e) => setByFamily(e.target.checked)} /> Group by family</label>
+        <label className="check"><input type="checkbox" checked={inPerson} onChange={(e) => setInPerson(e.target.checked)} /> Invite in person only</label>
         <button className="btn btn-ghost btn-sm" type="button" onClick={() => exportInvitations(data.guests, data.invitations, data.events)} disabled={!data.invitations.length}><Download size={14} /> Invitations CSV</button>
+        {canEdit && dupes.length > 0 && <button className="btn btn-secondary btn-sm" type="button" onClick={() => void mergeDupes()} disabled={busy}>Merge {dupes.reduce((n, g) => n + g.length - 1, 0)} duplicate{dupes.reduce((n, g) => n + g.length - 1, 0) === 1 ? '' : 's'}</button>}
       </div>
 
       {canEdit && selected.size > 0 && (
@@ -187,18 +196,7 @@ export default function GuestsPage() {
 
       {data.guests.length === 0 ? (
         <EmptyState icon={<Users size={26} />} title="No guests yet" action={canEdit ? <div className="row" style={{ justifyContent: 'center' }}><button className="btn btn-primary" type="button" onClick={() => setEditing(null)}><Plus size={16} /> Add a guest</button><button className="btn btn-secondary" type="button" onClick={() => setImporting(true)}><Upload size={16} /> Import CSV</button></div> : undefined}>Add guests one by one, or import your list from a CSV file.</EmptyState>
-      ) : filtered.length === 0 ? <EmptyState compact title="No guests match these filters" /> : byFamily ? (
-        famGroups.map((fam) => {
-          const list = filtered.filter((g) => (g.family_group ?? '') === fam)
-          const people = list.reduce((s, g) => s + 1 + g.accompanying_guests, 0)
-          return (
-            <Fragment key={fam || 'none'}>
-              <div className="family-head"><h3>{fam || 'No family / group'}</h3><span className="muted" style={{ fontSize: 13 }}>{list.length} guest{list.length > 1 ? 's' : ''} · {people} people</span></div>
-              <div className="table-wrap responsive"><table className="data-table">{head}<tbody>{list.map(row)}</tbody></table></div>
-            </Fragment>
-          )
-        })
-      ) : (
+      ) : filtered.length === 0 ? <EmptyState compact title="No guests match these filters" /> : (
         <div className="table-wrap responsive"><table className="data-table">{head}<tbody>{filtered.map(row)}</tbody></table></div>
       )}
 

@@ -144,6 +144,8 @@ export type Guest = {
   family_group: string | null
   /** Whose guest they are: "Dad's side", "Mom's side", "My friend"… Free text, optional. */
   relation: string | null
+  /** Needs to be invited in person (rather than by message / card). */
+  invite_in_person: boolean
   accompanying_guests: number
   notes: string | null
   rsvp_status: RsvpStatus

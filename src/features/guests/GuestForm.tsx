@@ -10,8 +10,8 @@ type Props = { extraRelations?: string[]; guest: Guest | null; events: EventReco
 
 export default function GuestForm({ extraRelations = [], guest, events, invitations, saving, onClose, onSave }: Props) {
   const [v, setV] = useState<GuestFormValues>({
-    name: guest?.name ?? '', phone: guest?.phone ?? '', email: guest?.email ?? '', address: guest?.address ?? '',
-    family_group: guest?.family_group ?? '', relation: guest?.relation ?? '', accompanying_guests: guest ? String(guest.accompanying_guests) : '0',
+    name: guest?.name ?? '', phone: guest?.phone ?? '', address: guest?.address ?? '',
+    relation: guest?.relation ?? '', invite_in_person: guest?.invite_in_person ?? false, accompanying_guests: guest ? String(guest.accompanying_guests) : '0',
     notes: guest?.notes ?? '', rsvp_status: guest?.rsvp_status ?? 'pending',
   })
   const [drafts, setDrafts] = useState<InviteDraft[]>(() => events.map((e) => {
@@ -23,7 +23,7 @@ export default function GuestForm({ extraRelations = [], guest, events, invitati
       invitation_sent_date: inv?.invitation_sent_date ?? '',
     }
   }))
-  const set = (k: keyof GuestFormValues, val: string) => setV((c) => ({ ...c, [k]: val }))
+  const set = <K extends keyof GuestFormValues>(k: K, val: GuestFormValues[K]) => setV((c) => ({ ...c, [k]: val }))
   const setDraft = (i: number, patch: Partial<InviteDraft>) => setDrafts((d) => d.map((x, n) => (n === i ? { ...x, ...patch } : x)))
   const submit = (e: FormEvent) => { e.preventDefault(); void onSave(v, drafts) }
 
@@ -38,15 +38,14 @@ export default function GuestForm({ extraRelations = [], guest, events, invitati
         <div className="form-grid">
           <Field label="Guest name" required full><input value={v.name} onChange={(e) => set('name', e.target.value)} required maxLength={140} /></Field>
           <Field label="Phone (optional)"><input type="tel" inputMode="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+91 …" /></Field>
-          <Field label="Email (optional)"><input type="email" value={v.email} onChange={(e) => set('email', e.target.value)} /></Field>
           <Field label="Whose guest? Relation / side (optional)" hint="Pick one or type your own.">
             <input list="guest-relations" value={v.relation} onChange={(e) => set('relation', e.target.value)} placeholder="e.g. Mom's side, My friend" maxLength={60} />
             <datalist id="guest-relations">{[...GUEST_RELATIONS, ...extraRelations].map((r) => <option key={r} value={r} />)}</datalist>
           </Field>
-          <Field label="Family / group (optional)"><input value={v.family_group} onChange={(e) => set('family_group', e.target.value)} placeholder="e.g. Sharma family" /></Field>
           <Field label="Accompanying guests" hint="People coming with them (not counting the guest)."><input type="number" inputMode="numeric" min="0" max="500" step="1" value={v.accompanying_guests} onChange={(e) => set('accompanying_guests', e.target.value)} /></Field>
-          <Field label="Address" full><input value={v.address} onChange={(e) => set('address', e.target.value)} /></Field>
-          <Field label="Overall RSVP" hint="Used only when the guest has no event invitations."><select value={v.rsvp_status} onChange={(e) => set('rsvp_status', e.target.value)}>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></Field>
+          <Field label="Address (optional)" full hint="A guest with the same name, side and address is treated as the same person: adding them again just adds the new events."><input value={v.address} onChange={(e) => set('address', e.target.value)} /></Field>
+          <label className="check field-full" style={{ gap: 10 }}><input type="checkbox" checked={v.invite_in_person} onChange={(e) => set('invite_in_person', e.target.checked)} /><span><strong>Invite in person</strong> <span className="muted">— we need to visit / invite them personally</span></span></label>
+          <Field label="Overall RSVP" hint="Used only when the guest has no event invitations."><select value={v.rsvp_status} onChange={(e) => set('rsvp_status', e.target.value as GuestFormValues['rsvp_status'])}>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></Field>
           <Field label="Notes" full><textarea rows={2} value={v.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
         </div>
 

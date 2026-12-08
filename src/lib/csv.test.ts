@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseCsv, toCsv } from './utils/csv'
-import { parseGuestCsv } from '../features/guests/guestService'
+import { guestKey, parseGuestCsv } from '../features/guests/guestService'
 import { toTask, toGuest } from './normalize'
 import { guestStats, taskStats, effectiveEventStatus } from './stats'
 import { addDaysISO, daysUntil, toISODate } from './utils/format'
@@ -24,18 +24,19 @@ describe('csv', () => {
 
 describe('guest import', () => {
   const events = [ev('e1', 'Engagement'), ev('e2', 'Marriage')]
-  const existing = [{ id: 'g', name: 'Old Guest', email: 'old@x.com', phone: null } as Guest]
-  const csv = 'Name,Phone,Email,Family/Group,Accompanying guests,Events,RSVP\nPriya,+91 98765 43210,priya@x.com,Sharma,2,Engagement; Marriage,confirmed\n,,,,,,\nBad Email,,nope,,,Engagement,\nOld Guest,,old@x.com,,,,\nRavi,,,,x,Unknown Event,'
+  const existing = [{ id: 'g', name: 'Old Guest', relation: null, address: null, phone: null } as Guest]
+  const csv = 'Name,Phone,Address,Relation,Accompanying guests,Events,RSVP\nPriya,+91 98765 43210,Chennai,Mom\'s side,2,Engagement,confirmed\nPriya,,Chennai,Mom\'s side,2,Marriage,\n,,,,,,\nBad Phone,abc,,,,Engagement,\nOld Guest,,,,,Marriage,\nRavi,,,,x,Unknown Event,'
   const rows = parseGuestCsv(csv, events, existing)
   it('matches events by name and keeps rsvp', () => {
-    expect(rows[0].eventIds).toEqual(['e1', 'e2'])
+    expect(rows[0].eventIds).toEqual(['e1', 'e2'])  // second Priya row (same name + side + address) merged in
     expect(rows[0].values.rsvp_status).toBe('confirmed')
     expect(rows[0].error).toBeNull()
   })
-  it('flags invalid emails, duplicates and bad counts', () => {
+  it('merges the same person, flags invalid phones and bad counts', () => {
     const by = (n: string) => rows.find((r) => r.values.name === n)!
-    expect(by('Bad Email').error).toMatch(/email/i)
-    expect(by('Old Guest').duplicate).toBe(true)
+    expect(rows.filter((r) => r.values.name === 'Priya').map((r) => r.duplicate)).toEqual([false, true])
+    expect(by('Bad Phone').error).toBeTruthy()
+    expect(by('Old Guest').matchId).toBe('g')
     expect(by('Ravi').error).toMatch(/whole numbers/)
     expect(by('Ravi').unknownEvents).toEqual(['Unknown Event'])
   })
@@ -100,5 +101,13 @@ describe('guest relation / side', () => {
     expect(toGuest({ id: '1', name: 'A', relation: "Mom's side" }).relation).toBe("Mom's side")
     expect(toGuest({ id: '2', name: 'B', side: 'My friend' }).relation).toBe('My friend')
     expect(toGuest({ id: '3', name: 'C' }).relation).toBeNull()
+  })
+})
+
+describe('guest identity', () => {
+  it('treats name + side + address as the same person, ignoring case and spacing', () => {
+    expect(guestKey(' Priya  Sharma ', "Mom's side", 'Chennai')).toBe(guestKey('priya sharma', "mom's side", ' chennai'))
+    expect(guestKey('Priya', "Mom's side", null)).not.toBe(guestKey('Priya', "Dad's side", null))
+    expect(guestKey('Priya', null, null)).toBe(guestKey('PRIYA', '', ''))
   })
 })

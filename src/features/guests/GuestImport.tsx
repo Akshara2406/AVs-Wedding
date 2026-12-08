@@ -3,6 +3,7 @@ import { Download, Upload } from 'lucide-react'
 import { Badge } from '../../components/common/ui'
 import Modal from '../../components/modals/Modal'
 import { useAction } from '../../hooks/useAction'
+import { useToast } from '../../hooks/uiContext'
 import { useWedding } from '../../hooks/dataContext'
 import { errorMessage } from '../../lib/validations'
 import { downloadTemplate, importGuests, parseGuestCsv, type ImportRow } from './guestService'
@@ -12,7 +13,7 @@ export default function GuestImport({ onClose }: { onClose: () => void }) {
   const { run, busy } = useAction()
   const [rows, setRows] = useState<ImportRow[] | null>(null)
   const [error, setError] = useState('')
-  const [skipDupes, setSkipDupes] = useState(true)
+  const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
 
   const onFile = async (file: File | undefined) => {
@@ -23,17 +24,20 @@ export default function GuestImport({ onClose }: { onClose: () => void }) {
     catch (e) { setError(errorMessage(e)) }
   }
 
-  const valid = (rows ?? []).filter((r) => !r.error && !(skipDupes && r.duplicate))
+  const valid = (rows ?? []).filter((r) => !r.error && !r.duplicate)
   const invalid = (rows ?? []).filter((r) => r.error).length
-  const dupes = (rows ?? []).filter((r) => r.duplicate && !r.error).length
+  const merged = (rows ?? []).filter((r) => r.duplicate && !r.error).length
+  const existingMatches = (rows ?? []).filter((r) => r.matchId && !r.error).length
 
   const doImport = async () => {
-    if (await run(() => importGuests(valid), `${valid.length} guest${valid.length === 1 ? '' : 's'} imported.`)) onClose()
+    let res = { created: 0, updated: 0 }
+    const ok = await run(async () => { res = await importGuests(valid, data.invitations) })
+    if (ok) { toast(`${res.created} guest${res.created === 1 ? '' : 's'} added, ${res.updated} existing updated.`, 'success'); onClose() }
   }
 
   return (
     <Modal size="lg" eyebrow="GUEST MANAGEMENT" title="Import guests from CSV" onClose={onClose} locked={busy}
-      subtitle="Columns: Name (required), Phone, Email, Address, Family/Group, Accompanying guests, Notes, RSVP, Events (separate several events with ;)."
+      subtitle="Columns: Name (required), Phone, Address, Relation / side, Invite in person (yes/no), Accompanying guests, Notes, RSVP, Events (separate several events with ;). The same name + side + address is treated as one person."
       footer={<>
         <button className="btn btn-secondary" type="button" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" type="button" onClick={() => void doImport()} disabled={busy || valid.length === 0}>{busy ? 'Importing…' : `Import ${valid.length} guest${valid.length === 1 ? '' : 's'}`}</button>
@@ -47,8 +51,7 @@ export default function GuestImport({ onClose }: { onClose: () => void }) {
       {rows && (
         <>
           <p className="feedback info" style={{ marginBottom: 12 }}>
-            {rows.length} row(s) read · {invalid} invalid · {dupes} look like existing guests.
-            <label className="check" style={{ marginLeft: 12 }}><input type="checkbox" checked={skipDupes} onChange={(e) => setSkipDupes(e.target.checked)} /> Skip duplicates</label>
+            {rows.length} row(s) read · {invalid} invalid · {existingMatches} match guests you already have (only new events are added) · {merged} repeat the same person in this file (events merged).
           </p>
           <div className="table-wrap" style={{ maxHeight: 320, overflow: 'auto' }}>
             <table className="data-table">
@@ -56,9 +59,9 @@ export default function GuestImport({ onClose }: { onClose: () => void }) {
               <tbody>
                 {rows.slice(0, 200).map((r) => (
                   <tr key={r.line}>
-                    <td>{r.line}</td><td>{r.values.name || '—'}</td><td>{r.values.email || r.values.phone || '—'}</td>
+                    <td>{r.line}</td><td>{r.values.name || '—'}</td><td>{r.values.phone || r.values.address || '—'}</td>
                     <td>{r.eventIds.length} matched{r.unknownEvents.length > 0 && <span className="cell-sub over">Unknown: {r.unknownEvents.join(', ')}</span>}</td>
-                    <td>{r.error ? <Badge tone="danger">{r.error}</Badge> : r.duplicate ? <Badge tone="warning">Duplicate</Badge> : <Badge tone="success">Ready</Badge>}</td>
+                    <td>{r.error ? <Badge tone="danger">{r.error}</Badge> : r.matchId ? <Badge tone="info">Updates existing guest</Badge> : r.duplicate ? <Badge tone="warning">Same person as above</Badge> : <Badge tone="success">Ready</Badge>}</td>
                   </tr>
                 ))}
               </tbody>
