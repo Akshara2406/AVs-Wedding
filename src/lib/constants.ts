@@ -53,3 +53,8 @@ export const NAV_ITEMS = [
 export type SectionId = (typeof NAV_ITEMS)[number]['id']
 
 export const EVENT_STATUS_OPTIONS = ['planned', 'in_progress', 'completed', 'cancelled'] as const
+
+/** Suggestions for the optional guest "Relation / side" field. Any text is allowed. */
+export const GUEST_RELATIONS = [
+  "Dad's side", "Mom's side", 'My side', "Partner's side", 'My friend', "Partner's friend", 'Family friend', 'Colleague', 'Neighbour',
+] as const

@@ -94,3 +94,11 @@ describe('helpers', () => {
     expect(optionalEmail(' a@b.co ')).toBe('a@b.co')
   })
 })
+
+describe('guest relation / side', () => {
+  it('reads the relation from older and newer column names', () => {
+    expect(toGuest({ id: '1', name: 'A', relation: "Mom's side" }).relation).toBe("Mom's side")
+    expect(toGuest({ id: '2', name: 'B', side: 'My friend' }).relation).toBe('My friend')
+    expect(toGuest({ id: '3', name: 'C' }).relation).toBeNull()
+  })
+})

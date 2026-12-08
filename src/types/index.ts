@@ -142,6 +142,8 @@ export type Guest = {
   email: string | null
   address: string | null
   family_group: string | null
+  /** Whose guest they are: "Dad's side", "Mom's side", "My friend"… Free text, optional. */
+  relation: string | null
   accompanying_guests: number
   notes: string | null
   rsvp_status: RsvpStatus

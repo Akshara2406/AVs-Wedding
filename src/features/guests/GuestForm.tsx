@@ -2,16 +2,16 @@ import { useState, type FormEvent } from 'react'
 import { Save } from 'lucide-react'
 import Field from '../../components/common/Field'
 import Modal from '../../components/modals/Modal'
-import { label } from '../../lib/constants'
+import { GUEST_RELATIONS, label } from '../../lib/constants'
 import { RSVP_STATUSES, type EventRecord, type Guest, type Invitation } from '../../types'
 import type { GuestFormValues, InviteDraft } from './guestService'
 
-type Props = { guest: Guest | null; events: EventRecord[]; invitations: Invitation[]; saving: boolean; onClose: () => void; onSave: (v: GuestFormValues, d: InviteDraft[]) => Promise<void> }
+type Props = { extraRelations?: string[]; guest: Guest | null; events: EventRecord[]; invitations: Invitation[]; saving: boolean; onClose: () => void; onSave: (v: GuestFormValues, d: InviteDraft[]) => Promise<void> }
 
-export default function GuestForm({ guest, events, invitations, saving, onClose, onSave }: Props) {
+export default function GuestForm({ extraRelations = [], guest, events, invitations, saving, onClose, onSave }: Props) {
   const [v, setV] = useState<GuestFormValues>({
     name: guest?.name ?? '', phone: guest?.phone ?? '', email: guest?.email ?? '', address: guest?.address ?? '',
-    family_group: guest?.family_group ?? '', accompanying_guests: guest ? String(guest.accompanying_guests) : '0',
+    family_group: guest?.family_group ?? '', relation: guest?.relation ?? '', accompanying_guests: guest ? String(guest.accompanying_guests) : '0',
     notes: guest?.notes ?? '', rsvp_status: guest?.rsvp_status ?? 'pending',
   })
   const [drafts, setDrafts] = useState<InviteDraft[]>(() => events.map((e) => {
@@ -39,7 +39,11 @@ export default function GuestForm({ guest, events, invitations, saving, onClose,
           <Field label="Guest name" required full><input value={v.name} onChange={(e) => set('name', e.target.value)} required maxLength={140} /></Field>
           <Field label="Phone (optional)"><input type="tel" inputMode="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+91 …" /></Field>
           <Field label="Email (optional)"><input type="email" value={v.email} onChange={(e) => set('email', e.target.value)} /></Field>
-          <Field label="Family / group"><input value={v.family_group} onChange={(e) => set('family_group', e.target.value)} placeholder="e.g. Sharma family" /></Field>
+          <Field label="Whose guest? Relation / side (optional)" hint="Pick one or type your own.">
+            <input list="guest-relations" value={v.relation} onChange={(e) => set('relation', e.target.value)} placeholder="e.g. Mom's side, My friend" maxLength={60} />
+            <datalist id="guest-relations">{[...GUEST_RELATIONS, ...extraRelations].map((r) => <option key={r} value={r} />)}</datalist>
+          </Field>
+          <Field label="Family / group (optional)"><input value={v.family_group} onChange={(e) => set('family_group', e.target.value)} placeholder="e.g. Sharma family" /></Field>
           <Field label="Accompanying guests" hint="People coming with them (not counting the guest)."><input type="number" inputMode="numeric" min="0" max="500" step="1" value={v.accompanying_guests} onChange={(e) => set('accompanying_guests', e.target.value)} /></Field>
           <Field label="Address" full><input value={v.address} onChange={(e) => set('address', e.target.value)} /></Field>
           <Field label="Overall RSVP" hint="Used only when the guest has no event invitations."><select value={v.rsvp_status} onChange={(e) => set('rsvp_status', e.target.value)}>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></Field>

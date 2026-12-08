@@ -166,6 +166,7 @@ export const toGuest = (r: Row): Guest => ({
   email: str(r.email),
   address: str(r.address),
   family_group: str(first(r, 'family_group', 'group_name', 'family_name', 'family')),
+  relation: str(first(r, 'relation', 'side', 'relationship')),
   accompanying_guests: Math.max(0, Math.trunc(num(first(r, 'accompanying_guests', 'plus_ones', 'companions')))),
   notes: str(r.notes),
   rsvp_status: oneOf(RSVP_STATUSES, r.rsvp_status, 'pending'),

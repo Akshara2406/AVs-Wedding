@@ -1,35 +1,30 @@
 import { useMemo } from 'react'
-import { inEvent } from '../../lib/eventLinks'
-import { NO_PAYER, paidByPerson } from '../../lib/payers'
-import {
-  AlertTriangle, CalendarCheck, CalendarClock, CalendarDays, CheckCircle2, CreditCard, ListTodo,
-  RefreshCw, Store, Users, Wallet, Banknote, PiggyBank,
-} from 'lucide-react'
-import { Donut, GroupedBars } from '../../components/charts/charts'
+import { AlertTriangle, Banknote, CheckSquare, CreditCard, PiggyBank, RefreshCw, Users, Wallet } from 'lucide-react'
 import { ErrorState, LoadingState, PageHeader, Progress, StatCard } from '../../components/common/ui'
 import { useWedding } from '../../hooks/dataContext'
-import { guestStats, isUpcomingEvent, effectiveEventStatus, taskStats } from '../../lib/stats'
-import { formatDate, formatDateTime, money, pct, relativeDue } from '../../lib/utils/format'
 import type { SectionId } from '../../lib/constants'
-import { paymentDeadlines, recentActivity, upcomingDeadlines } from './dashboardUtils'
+import { inEvent } from '../../lib/eventLinks'
+import { NO_PAYER, paidByPerson } from '../../lib/payers'
+import { guestStats, taskStats } from '../../lib/stats'
+import { formatDate, money, pct, relativeDue } from '../../lib/utils/format'
+import { paymentDeadlines, upcomingDeadlines } from './dashboardUtils'
+import './dashboard.css'
 
+const NEXT_UP = 5
+const TOP_PAYERS = 5
+
+/** A short, calm summary: the money, what is coming up, and where each event stands. */
 export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) => void }) {
   const { data, finance, loading, loaded, error, reload } = useWedding()
 
   const payers = useMemo(() => paidByPerson(data.payments), [data.payments])
-
   const view = useMemo(() => {
-    const tasks = taskStats(data.tasks)
-    const guests = guestStats(data.guests, data.invitations, data.events)
     const outstandingOf = (kind: 'vendor' | 'expense', id: string) =>
       (kind === 'vendor' ? finance.vendors.get(id) : finance.expenses.get(id))?.outstanding ?? 0
-    const deadlines = [...upcomingDeadlines(data), ...paymentDeadlines(data, outstandingOf)]
-      .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8)
     return {
-      tasks, guests, deadlines,
-      activity: recentActivity(data, money),
-      upcoming: data.events.filter((e) => isUpcomingEvent(e)).length,
-      completed: data.events.filter((e) => effectiveEventStatus(e) === 'completed').length,
+      tasks: taskStats(data.tasks),
+      guests: guestStats(data.guests, data.invitations, data.events),
+      next: [...upcomingDeadlines(data), ...paymentDeadlines(data, outstandingOf)].sort((a, b) => a.date.localeCompare(b.date)).slice(0, NEXT_UP),
     }
   }, [data, finance])
 
@@ -37,121 +32,87 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
   if (!loaded && error) return <div className="page"><ErrorState message={error} onRetry={() => void reload()} /></div>
 
   const t = finance.totals
-  const eventRows = finance.byEvent.filter((e) => e.eventId !== null).map((e) => ({
-    ...e, name: data.events.find((x) => x.id === e.eventId)?.name ?? 'Event',
-  }))
-  const shared = finance.byEvent.find((e) => e.eventId === null)
-  if (shared && shared.committed > 0) eventRows.push({ ...shared, name: 'Shared' })
-
-  const paidShare = pct(t.paid, t.committed)
+  const events = [...data.events].sort((a, b) => (a.event_date ?? '9999').localeCompare(b.event_date ?? '9999'))
+  const shownPayers = payers.slice(0, TOP_PAYERS)
+  const hiddenPayers = payers.length - shownPayers.length
+  const openTasks = view.tasks.total - view.tasks.completed
 
   return (
     <div className="page">
-      <PageHeader eyebrow="THE BIG PICTURE" title="Wedding overview"
-        lede="Every figure here is calculated live from your events, services, expenses, payments, tasks and guests."
+      <PageHeader eyebrow="THE BIG PICTURE" title="Wedding overview" lede="A quick summary of the money, what is coming up and how each event is going."
         actions={<button className="btn btn-secondary" type="button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Refresh</button>} />
 
       {error && <p className="feedback error" style={{ marginBottom: 16 }}>{error}</p>}
-
       {t.overBudget && (
         <p className="feedback warning" style={{ marginBottom: 16, display: 'flex', gap: 10, alignItems: 'center' }}>
-          <AlertTriangle size={17} /> Commitments of {money(t.committed)} are {money(t.committed - t.budget)} over the overall budget of {money(t.budget)}.
+          <AlertTriangle size={17} /> Spending is <strong>{money(t.committed - t.budget)}</strong> over the wedding budget.
         </p>
       )}
 
-      <div className="stat-grid">
-        <StatCard tone="highlight" icon={<PiggyBank size={18} />} label="Wedding budget" value={money(t.budget)} foot={`${money(t.remaining)} remaining`} />
-        <StatCard icon={<Wallet size={18} />} label="Total expenses" value={money(t.committed)} foot="Services + other expenses" />
-        <StatCard icon={<CreditCard size={18} />} label="Paid so far" value={money(t.paid)} foot={`${paidShare}% of expenses`} tone="good" />
-        <StatCard icon={<Banknote size={18} />} label="Outstanding" value={money(t.outstanding)} foot="Still to pay" tone={t.outstanding > 0 ? 'danger' : 'default'} />
-        <StatCard icon={<CalendarDays size={18} />} label="Events" value={data.events.length} foot={`${view.upcoming} upcoming · ${view.completed} completed`} />
-        <StatCard icon={<CalendarClock size={18} />} label="Upcoming events" value={view.upcoming} foot="Not yet completed" />
-        <StatCard icon={<CalendarCheck size={18} />} label="Completed events" value={view.completed} foot="Finished celebrations" />
-        <StatCard icon={<ListTodo size={18} />} label="Pending tasks" value={view.tasks.pending} foot={`${view.tasks.overdue.length} overdue · ${view.tasks.today.length} due today`} tone={view.tasks.overdue.length ? 'danger' : 'default'} />
-        <StatCard icon={<Store size={18} />} label="Services" value={data.vendors.length} foot={`${data.deliverables.filter((d) => d.status === 'pending' || d.status === 'in_progress').length} deliverables open`} />
-        <StatCard icon={<Users size={18} />} label="Guests" value={data.guests.length} foot={`${view.guests.confirmed} confirmed · ${view.guests.expectedAttendees} expected attendees`} />
+      <div className="stat-grid dash-stats">
+        <StatCard tone="highlight" icon={<PiggyBank size={18} />} label="Budget" value={money(t.budget)} foot={`${money(t.remaining)} left`} />
+        <StatCard icon={<Wallet size={18} />} label="Total expenses" value={money(t.committed)} foot={t.budget ? `${pct(t.committed, t.budget)}% of budget` : 'No budget set'} />
+        <StatCard icon={<CreditCard size={18} />} label="Paid so far" value={money(t.paid)} tone="good" foot={`${pct(t.paid, t.committed)}% of expenses`} />
+        <StatCard icon={<Banknote size={18} />} label="Still to pay" value={money(t.outstanding)} tone={t.outstanding > 0 ? 'danger' : 'default'} />
+        <StatCard icon={<Users size={18} />} label="Guests" value={view.guests.totalGuests} foot={`${view.guests.confirmed} confirmed · ${view.guests.notInvited} not invited yet`} />
+        <StatCard icon={<CheckSquare size={18} />} label="Tasks to do" value={openTasks} tone={view.tasks.overdue.length ? 'danger' : 'default'} foot={view.tasks.overdue.length ? `${view.tasks.overdue.length} overdue` : 'Nothing overdue'} />
       </div>
 
-      <div className="card-grid grid-2" style={{ marginTop: 24 }}>
+      <div className="card-grid grid-2 dash-row">
         <section className="card">
-          <div className="card-head"><div><p className="eyebrow">BUDGET VS ACTUAL</p><h3>Spending by event</h3></div></div>
-          <GroupedBars data={eventRows} series={[{ key: 'budget', name: 'Budget' }, { key: 'committed', name: 'Expenses' }, { key: 'paid', name: 'Paid' }]} />
-        </section>
-        <section className="card">
-          <div className="card-head"><div><p className="eyebrow">WHERE THE MONEY GOES</p><h3>Expenses by category</h3></div></div>
-          <Donut data={finance.byCategory.map((c) => ({ name: c.category, value: c.committed }))} />
-        </section>
-        <section className="card">
-          <div className="card-head"><div><p className="eyebrow">EVENT-WISE BREAKDOWN</p><h3>Services vs other expenses</h3></div></div>
-          <GroupedBars stacked data={eventRows} series={[{ key: 'vendorContracts', name: 'Services' }, { key: 'otherExpenses', name: 'Other expenses' }]} />
-        </section>
-        <section className="card">
-          <div className="card-head"><div><p className="eyebrow">PAYMENT STATUS</p><h3>Paid vs outstanding</h3></div></div>
-          <Donut data={[{ name: 'Paid', value: Math.max(0, t.paid) }, { name: 'Outstanding', value: t.outstanding }]} centre={`${paidShare}%`} />
-        </section>
-      </div>
-
-      <section className="card" style={{ marginTop: 20 }}>
-        <div className="card-head"><div><p className="eyebrow">WHO PAID</p><h3>Paid by</h3></div>
-          <span className="muted" style={{ fontSize: 13 }}>Total paid {money(t.paid)}</span></div>
-        {payers.length === 0 ? <p className="muted">Once payments are recorded with a “Paid by” name, you will see how much each person has paid.</p> : (
-          <div className="stack-sm">
-            {payers.map((x) => (
-              <Progress key={x.name} label={x.name} value={pct(Math.max(0, x.paid), Math.max(1, t.paid))} right={`${money(x.paid)} · ${x.count} payment${x.count > 1 ? 's' : ''}`} tone={x.name === NO_PAYER ? 'warn' : undefined} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <div className="card-grid grid-main-side" style={{ marginTop: 20 }}>
-        <section className="card">
-          <div className="card-head"><div><p className="eyebrow">PLANNING PROGRESS</p><h3>Task completion</h3></div>
-            <button className="btn btn-ghost btn-sm" type="button" onClick={() => onNavigate('tasks')}>Open tasks</button></div>
-          <Progress value={view.tasks.progress} tone="good" label={`${view.tasks.completed} of ${view.tasks.total} tasks completed`} />
-          <div className="stat-grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
-            <div className="kv"><span>Not started</span><strong>{view.tasks.notStarted}</strong></div>
-            <div className="kv"><span>In progress</span><strong>{view.tasks.inProgress}</strong></div>
-            <div className="kv"><span>Overdue</span><strong className={view.tasks.overdue.length ? 'over' : ''}>{view.tasks.overdue.length}</strong></div>
-          </div>
-          <div className="divider" />
-          <p className="eyebrow" style={{ marginBottom: 10 }}>EVENT-WISE TASKS</p>
-          <div className="stack-sm">
-            {data.events.map((e) => {
-              const list = data.tasks.filter((x) => inEvent(x, e.id, data.events))
-              const done = list.filter((x) => x.status === 'completed').length
-              return <Progress key={e.id} label={e.name} value={pct(done, list.length)} right={`${done}/${list.length}`} />
-            })}
-            {data.events.length === 0 && <p className="muted">Create an event to see its task progress.</p>}
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card-head"><div><p className="eyebrow">COMING UP</p><h3>Upcoming deadlines</h3></div></div>
-          {view.deadlines.length === 0 ? <p className="muted">Nothing due in the next 30 days. 🎉</p> : (
+          <div className="card-head"><div><p className="eyebrow">COMING UP</p><h3>Next {NEXT_UP} things</h3></div></div>
+          {view.next.length === 0 ? <p className="muted">Nothing due in the next 30 days.</p> : (
             <div className="list">
-              {view.deadlines.map((d) => (
-                <button key={d.id} type="button" className="list-row link-btn" style={{ textDecoration: 'none', width: '100%' }} onClick={() => onNavigate(d.section)}>
+              {view.next.map((d) => (
+                <button key={d.id} type="button" className="list-row dash-next" onClick={() => onNavigate(d.section)}>
                   <span className={`dot ${d.overdue ? 'urgent' : 'medium'}`} />
-                  <span className="list-row-main"><strong>{d.title}</strong><span>{d.kind === 'payment' ? `${money(Number(d.sub))} outstanding` : d.sub}</span></span>
-                  <span className="list-row-side"><span className={d.overdue ? 'over' : 'muted'} style={{ fontSize: 12, fontWeight: 700 }}>{relativeDue(d.date)}</span><span className="muted" style={{ fontSize: 11, display: 'block' }}>{formatDate(d.date)}</span></span>
+                  <span className="list-row-main"><strong>{d.title}</strong><span>{d.kind === 'payment' ? `${money(Number(d.sub))} to pay` : d.sub}</span></span>
+                  <span className={`dash-when${d.overdue ? ' over' : ''}`}>{relativeDue(d.date)}</span>
                 </button>
               ))}
             </div>
           )}
         </section>
+
+        <section className="card">
+          <div className="card-head"><div><p className="eyebrow">WHO PAID</p><h3>Paid by</h3></div></div>
+          {payers.length === 0 ? <p className="muted">Add a “Paid by” name when you record a payment to see who has paid how much.</p> : (
+            <div className="stack-sm">
+              {shownPayers.map((x) => (
+                <Progress key={x.name} label={x.name} value={pct(Math.max(0, x.paid), Math.max(1, t.paid))} right={money(x.paid)} tone={x.name === NO_PAYER ? 'warn' : undefined} />
+              ))}
+              {hiddenPayers > 0 && <p className="muted" style={{ fontSize: 13 }}>+ {hiddenPayers} more · see Reports</p>}
+            </div>
+          )}
+        </section>
       </div>
 
-      <section className="card" style={{ marginTop: 20 }}>
-        <div className="card-head"><div><p className="eyebrow">WHAT'S NEW</p><h3>Recent activity</h3></div></div>
-        {view.activity.length === 0 ? <p className="muted">Activity will appear here as you add services, payments, tasks and guests.</p> : (
-          <div className="list">
-            {view.activity.map((a) => (
-              <div key={a.id} className="list-row">
-                <CheckCircle2 size={17} style={{ color: 'var(--berry)', flex: 'none' }} />
-                <span className="list-row-main"><strong>{a.text}</strong>{a.sub && <span>{a.sub}</span>}</span>
-                <span className="list-row-side muted" style={{ fontSize: 12 }}>{formatDateTime(a.at)}</span>
-              </div>
-            ))}
+      <section className="card dash-row">
+        <div className="card-head"><div><p className="eyebrow">EVENT BY EVENT</p><h3>Where each event stands</h3></div></div>
+        {events.length === 0 ? <p className="muted">Create your events to see them here.</p> : (
+          <div className="table-wrap responsive" style={{ border: 0 }}>
+            <table className="data-table">
+              <thead><tr><th>Event</th><th>Spent</th><th className="right">Tasks done</th><th className="right">Guests invited</th></tr></thead>
+              <tbody>
+                {events.map((e) => {
+                  const f = finance.byEvent.find((x) => x.eventId === e.id)
+                  const tasks = data.tasks.filter((x) => inEvent(x, e.id, data.events))
+                  const done = tasks.filter((x) => x.status === 'completed').length
+                  const g = view.guests.byEvent.find((x) => x.eventId === e.id)
+                  return (
+                    <tr key={e.id}>
+                      <td className="cell-title" data-label="Event"><span className="cell-main">{e.name}</span><span className="cell-sub">{e.event_date ? `${formatDate(e.event_date)} · ${relativeDue(e.event_date)}` : 'Date not set'}</span></td>
+                      <td data-label="Spent" className="dash-spent">
+                        <span className="num">{money(f?.committed)}{e.budget > 0 ? <span className="muted"> of {money(e.budget)}</span> : ''}</span>
+                        {e.budget > 0 && <Progress value={pct(f?.committed ?? 0, e.budget)} tone={f?.overBudget ? 'danger' : undefined} />}
+                      </td>
+                      <td className="right num" data-label="Tasks done">{tasks.length ? `${done}/${tasks.length}` : '—'}</td>
+                      <td className="right num" data-label="Guests invited">{g?.invited ?? 0}{g && g.confirmed ? <span className="muted"> · {g.confirmed} confirmed</span> : ''}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

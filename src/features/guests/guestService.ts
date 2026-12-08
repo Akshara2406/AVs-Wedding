@@ -9,7 +9,7 @@ import {
 } from '../../types'
 
 export type GuestFormValues = {
-  name: string; phone: string; email: string; address: string; family_group: string
+  name: string; phone: string; email: string; address: string; family_group: string; relation: string
   accompanying_guests: string; notes: string; rsvp_status: RsvpStatus
 }
 
@@ -40,6 +40,7 @@ export async function saveGuest(id: string | null, v: GuestFormValues, drafts: I
     email: optionalEmail(v.email),
     address: nullable(v.address),
     family_group: nullable(v.family_group),
+    relation: nullable(v.relation),
     accompanying_guests: accompanying,
     notes: nullable(v.notes),
     rsvp_status: v.rsvp_status,
@@ -85,11 +86,11 @@ export async function bulkInvite(guests: Guest[], eventId: string, existing: Inv
 
 // ---------------- CSV ----------------
 
-export const GUEST_CSV_HEADERS = ['Name', 'Phone', 'Email', 'Address', 'Family/Group', 'Accompanying guests', 'Notes', 'RSVP', 'Events']
+export const GUEST_CSV_HEADERS = ['Name', 'Phone', 'Email', 'Address', 'Family/Group', 'Relation / side', 'Accompanying guests', 'Notes', 'RSVP', 'Events']
 
 export function downloadTemplate() {
   downloadCsv('guest-import-template.csv', GUEST_CSV_HEADERS, [
-    ['Priya Sharma', '+91 98765 43210', 'priya@example.com', 'Chennai', 'Sharma family', 2, 'Vegetarian', 'pending', 'Engagement; Marriage'],
+    ['Priya Sharma', '+91 98765 43210', 'priya@example.com', 'Chennai', 'Sharma family', "Mom's side", 2, 'Vegetarian', 'pending', 'Engagement; Marriage'],
   ])
 }
 
@@ -97,7 +98,7 @@ export function exportGuests(guests: Guest[], invitations: Invitation[], events:
   const evName = new Map(events.map((e) => [e.id, e.name]))
   const rows = guests.map((g) => {
     const inv = invitations.filter((i) => i.guest_id === g.id)
-    return [g.name, g.phone, g.email, g.address, g.family_group, g.accompanying_guests, g.notes,
+    return [g.name, g.phone, g.email, g.address, g.family_group, g.relation, g.accompanying_guests, g.notes,
       inv.length ? (inv.some((i) => i.rsvp_status === 'confirmed') ? 'confirmed' : inv.every((i) => i.rsvp_status === 'declined') ? 'declined' : 'pending') : g.rsvp_status,
       inv.map((i) => evName.get(i.event_id)).filter(Boolean).join('; ')]
   })
@@ -107,8 +108,8 @@ export function exportGuests(guests: Guest[], invitations: Invitation[], events:
 export function exportInvitations(guests: Guest[], invitations: Invitation[], events: EventRecord[]) {
   const g = new Map(guests.map((x) => [x.id, x])), e = new Map(events.map((x) => [x.id, x.name]))
   downloadCsv('invitations.csv',
-    ['Guest', 'Family/Group', 'Event', 'Invitation', 'Sent date', 'RSVP', 'Attendees', 'Dietary', 'Special requirements'],
-    invitations.map((i) => [g.get(i.guest_id)?.name, g.get(i.guest_id)?.family_group, e.get(i.event_id), label(i.invitation_status), i.invitation_sent_date, label(i.rsvp_status), i.attendee_count, i.dietary_preference, i.special_requirements]))
+    ['Guest', 'Family/Group', 'Relation / side', 'Event', 'Invitation', 'Sent date', 'RSVP', 'Attendees', 'Dietary', 'Special requirements'],
+    invitations.map((i) => [g.get(i.guest_id)?.name, g.get(i.guest_id)?.family_group, g.get(i.guest_id)?.relation, e.get(i.event_id), label(i.invitation_status), i.invitation_sent_date, label(i.rsvp_status), i.attendee_count, i.dietary_preference, i.special_requirements]))
 }
 
 export type ImportRow = {
@@ -126,6 +127,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   email: ['email', 'e-mail', 'email address'],
   address: ['address', 'city'],
   family_group: ['family/group', 'family', 'group', 'family group', 'family name'],
+  relation: ['relation', 'relation / side', 'relation/side', 'side', 'relationship', 'whose guest'],
   accompanying_guests: ['accompanying guests', 'accompanying', 'plus ones', 'plus one', '+1', 'companions'],
   notes: ['notes', 'note', 'remarks'],
   rsvp_status: ['rsvp', 'rsvp status', 'status'],
@@ -148,7 +150,7 @@ export function parseGuestCsv(text: string, events: EventRecord[], existing: Gue
     const rsvpRaw = get(r, 'rsvp_status').toLowerCase()
     const values: GuestFormValues = {
       name: get(r, 'name'), phone: get(r, 'phone'), email: get(r, 'email'), address: get(r, 'address'),
-      family_group: get(r, 'family_group'), accompanying_guests: get(r, 'accompanying_guests'), notes: get(r, 'notes'),
+      family_group: get(r, 'family_group'), relation: get(r, 'relation'), accompanying_guests: get(r, 'accompanying_guests'), notes: get(r, 'notes'),
       rsvp_status: (RSVP_STATUSES as readonly string[]).includes(rsvpRaw) ? (rsvpRaw as RsvpStatus) : 'pending',
     }
     const names = get(r, 'events').split(/[;|]/).map((s) => s.trim()).filter(Boolean)
@@ -172,7 +174,7 @@ export async function importGuests(rows: ImportRow[]) {
   for (const part of chunk(rows, 200)) {
     const inserted = await insertRows('guests', part.map((r) => ({
       name: r.values.name.trim(), phone: nullable(r.values.phone), email: nullable(r.values.email), address: nullable(r.values.address),
-      family_group: nullable(r.values.family_group), accompanying_guests: toCount(r.values.accompanying_guests, 0),
+      family_group: nullable(r.values.family_group), relation: nullable(r.values.relation), accompanying_guests: toCount(r.values.accompanying_guests, 0),
       notes: nullable(r.values.notes), rsvp_status: r.values.rsvp_status,
     })))
     created += inserted.length

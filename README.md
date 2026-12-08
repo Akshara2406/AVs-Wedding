@@ -60,7 +60,7 @@ rename, truncate or disable RLS, and are safe to run more than once.
 **Easiest:** Supabase → **SQL Editor** → New query → paste the whole of `supabase/run_all_migrations.sql` → **Run**.
 Read the output: `NOTICE` lines explain anything skipped because of unusual legacy data.
 
-**Or one by one**, in this order (`supabase/migrations/`; the file above is just these seven joined together):
+**Or one by one**, in this order (`supabase/migrations/`; the file above is just these eight joined together):
 
 | # | File | What it does |
 |---|---|---|
@@ -71,6 +71,7 @@ Read the output: `NOTICE` lines explain anything skipped because of unusual lega
 | 5 | `20261208000500_storage.sql` | one **private** bucket `wedding-files` (10 MB; pdf/jpg/png/webp/heic) with member-read / editor-write policies |
 | 6 | `20261208000600_services.sql` | `vendors.all_events`, new `vendor_events` table (a service can cover one, several or all events; old single-event links are copied), makes contact columns optional if your table forced them |
 | 7 | `20261208000700_tasks_expenses_events.sql` | `all_events` + new `task_events` / `expense_events` tables (tasks and expenses can cover one, several or all events; old links copied), makes due/expense dates and attachment columns optional if your table forced them |
+| 8 | `20261208000800_guest_relation.sql` | adds an optional `guests.relation` column (Dad's side, Mom's side, My friend…) |
 
 `supabase/inspect_schema.sql` is a read-only query listing your current columns, policies and constraints — useful before and after.
 After running, open the app → **Settings → Database check** to confirm every expected table/column is present.
@@ -136,8 +137,8 @@ public/       PWA manifest, service worker, offline page, icons
 | 1 | Dashboard (stats, charts, deadlines, activity), event CRUD, status, event detail | ✅ | browser walkthrough (mock backend); charts rendered |
 | 2 | Services (was “vendors”) CRUD, optional contacts, one/several/all events, categories, advance/part/final payment tracker, deliverables, payments (overpay + duplicate-reference rejection, correct balances), documents in private bucket | ✅ UI/logic · ⏳ file upload on your bucket | walkthrough; upload needs your Storage |
 | 3 | Tasks CRUD (general / one / several / all events, optional due date), priority/status, checklist, comments | ✅ | walkthrough |
-| 4 | Guests CRUD with per-event invitation checklist (invited + sent), RSVP, validated CSV import / export, stats | ✅ | walkthrough + CSV unit tests |
-| 5 | Category budgets, single-amount expenses (custom category, multi-event, service link, optional date/file), payments with payer tracking, overview “Paid by”, no double counting | ✅ | 27 unit tests + walkthrough totals |
+| 4 | Guests CRUD with per-event invitation checklist (invited + sent), optional side/relation (Dad's side, Mom's side, friend…) with filter chips, RSVP, validated CSV import / export, stats | ✅ | walkthrough + CSV unit tests |
+| 5 | Category budgets, single-amount expenses (custom category, multi-event, service link, optional date/file), payments with payer tracking, overview “Paid by”, no double counting | ✅ | 28 unit tests + walkthrough totals |
 | 6 | Reports (10 tables) with CSV + print/PDF; Settings (theme, name, currency, budget, reminders, data export, DB check, access approval); PWA | ✅ build · ⏳ install on your domain | build output; preview served manifest, icons, `sw.js` |
 | — | Responsive (sidebar ↔ bottom nav, tables ↔ cards, bottom-sheet modals), light/dark | ✅ | no horizontal overflow on all 8 pages at 390 px and 768 px; dark mode + modal checked |
 | — | Email OTP auth, `wedding_members` gate, RLS | ✅ logic · ⏳ on your project | migrations tested on local Postgres; not run on your Supabase |
@@ -145,7 +146,7 @@ public/       PWA manifest, service worker, offline page, icons
 ## 8. Production readiness report
 
 **Verified in this build**
-* `tsc -b` strict: clean · `eslint`: clean · `vitest`: 27/27 · `vite build`: succeeds (charts lazy-loaded).
+* `tsc -b` strict: clean · `eslint`: clean · `vitest`: 28/28 · `vite build`: succeeds (charts lazy-loaded).
 * Migrations applied twice on a clean local Postgres 17 with a stub of Supabase auth/storage: idempotent; constraints, trigger and cascades behave.
 * Browser journey on a **mock** PostgREST/GoTrue server: login, event, service (two events, no contact details), advance + part payment from both places, deliverable, payment, task + checklist + comment, guest + invitation + CSV import, expenses/budget totals.
 * Secrets scan: no `service_role` key or JWT in source; no `.env` shipped, only `.env.example`.

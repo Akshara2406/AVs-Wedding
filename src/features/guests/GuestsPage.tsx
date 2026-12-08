@@ -24,6 +24,7 @@ export default function GuestsPage() {
   const [event, setEvent] = useState('')
   const [rsvp, setRsvp] = useState('')
   const [sentFilter, setSentFilter] = useState('')
+  const [relation, setRelation] = useState('')
   const [group, setGroup] = useState('')
   const [byFamily, setByFamily] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -36,6 +37,11 @@ export default function GuestsPage() {
     for (const i of data.invitations) m.set(i.guest_id, [...(m.get(i.guest_id) ?? []), i])
     return m
   }, [data])
+  const relations = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const g of data.guests) { const r = g.relation?.trim(); if (r) m.set(r, (m.get(r) ?? 0) + 1) }
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  }, [data.guests])
   const groups = useMemo(() => [...new Set(data.guests.map((g) => g.family_group).filter((x): x is string => !!x))].sort(), [data.guests])
 
   const overallRsvp = (g: Guest) => {
@@ -47,7 +53,7 @@ export default function GuestsPage() {
   }
 
   const filtered = data.guests.filter((g) => {
-    if (q && !`${g.name} ${g.email ?? ''} ${g.phone ?? ''} ${g.family_group ?? ''}`.toLowerCase().includes(q.toLowerCase())) return false
+    if (q && !`${g.name} ${g.email ?? ''} ${g.phone ?? ''} ${g.family_group ?? ''} ${g.relation ?? ''}`.toLowerCase().includes(q.toLowerCase())) return false
     if (event === 'none' ? invitesOf.get(g.id)?.length : event && !invitesOf.get(g.id)?.some((i) => i.event_id === event)) return false
     if (rsvp && overallRsvp(g) !== rsvp) return false
     if (sentFilter) {
@@ -56,6 +62,7 @@ export default function GuestsPage() {
       if (!has) return false
     }
     if (group && g.family_group !== group) return false
+    if (relation && (relation === 'none' ? !!g.relation : g.relation !== relation)) return false
     return true
   })
 
@@ -86,7 +93,7 @@ export default function GuestsPage() {
     return (
       <tr key={g.id}>
         {canEdit && <td className="check-cell" data-label="Select"><input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${g.name}`} /></td>}
-        <td className="cell-title" data-label="Guest"><span className="cell-main">{g.name}</span><span className="cell-sub">{g.family_group ?? 'No family/group'}{g.accompanying_guests ? ` · +${g.accompanying_guests}` : ''}</span></td>
+        <td className="cell-title" data-label="Guest"><span className="cell-main">{g.name}</span><span className="cell-sub">{[g.relation, g.family_group].filter(Boolean).join(' · ') || 'No side / family added'}{g.accompanying_guests ? ` · +${g.accompanying_guests}` : ''}</span></td>
         <td data-label="Contact"><span>{g.phone ?? '—'}</span>{g.email && <span className="cell-sub">{g.email}</span>}</td>
         <td data-label="Invited to">
           {inv.length === 0 ? <span className="muted">Not invited</span> : (
@@ -137,6 +144,14 @@ export default function GuestsPage() {
         <StatCard icon={<CheckCircle2 size={18} />} tone="highlight" label="Expected attendees" value={stats.expectedAttendees} foot="Confirmed guests + companions" />
       </div>
 
+      {relations.length > 0 && (
+        <div className="chips" style={{ marginTop: 16 }} role="group" aria-label="Guests by side or relation">
+          {relations.map(([r, n]) => (
+            <button key={r} type="button" className="chip" aria-pressed={relation === r} onClick={() => setRelation(relation === r ? '' : r)}>{r} · {n}</button>
+          ))}
+        </div>
+      )}
+
       {data.events.length > 0 && (
         <div className="table-wrap responsive" style={{ marginTop: 20 }}>
           <table className="data-table">
@@ -155,6 +170,7 @@ export default function GuestsPage() {
         <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Filter by event"><option value="">All events</option>{data.events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}<option value="none">Not invited</option></select>
         <select value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} aria-label="Filter by invitation sent"><option value="">Any invitation status</option><option value="unsent">Invitation not sent yet</option><option value="sent">Invitation sent</option></select>
         <select value={rsvp} onChange={(e) => setRsvp(e.target.value)} aria-label="Filter by RSVP"><option value="">Any RSVP</option>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
+        {relations.length > 0 && <select value={relation} onChange={(e) => setRelation(e.target.value)} aria-label="Filter by relation or side"><option value="">Any side / relation</option>{relations.map(([r, n]) => <option key={r} value={r}>{r} ({n})</option>)}<option value="none">Not set</option></select>}
         <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Filter by family"><option value="">All families</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
         <label className="check"><input type="checkbox" checked={byFamily} onChange={(e) => setByFamily(e.target.checked)} /> Group by family</label>
         <button className="btn btn-ghost btn-sm" type="button" onClick={() => exportInvitations(data.guests, data.invitations, data.events)} disabled={!data.invitations.length}><Download size={14} /> Invitations CSV</button>
@@ -186,7 +202,7 @@ export default function GuestsPage() {
         <div className="table-wrap responsive"><table className="data-table">{head}<tbody>{filtered.map(row)}</tbody></table></div>
       )}
 
-      {editing !== undefined && <GuestForm guest={editing} events={data.events} invitations={data.invitations} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
+      {editing !== undefined && <GuestForm extraRelations={relations.map(([r]) => r)} guest={editing} events={data.events} invitations={data.invitations} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
       {importing && <GuestImport onClose={() => setImporting(false)} />}
     </div>
   )

@@ -1,5 +1,5 @@
--- AV's Wedding — ALL MIGRATIONS in order (1→7). Paste this whole file into Supabase → SQL Editor → Run.
--- Idempotent: safe to run again. Equivalent to running the seven files in supabase/migrations one by one.
+-- AV's Wedding — ALL MIGRATIONS in order (1→8). Paste this whole file into Supabase → SQL Editor → Run.
+-- Idempotent: safe to run again. Equivalent to running the eight files in supabase/migrations one by one.
 
 
 -- >>>>>>>>>> 20261208000100_additive_columns.sql
@@ -546,3 +546,10 @@ begin
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;
+
+-- >>>>>>>>>> 20261208000800_guest_relation.sql
+-- =====================================================================================
+-- AV's Wedding — migration 8 of 8: optional "relation / side" on guests
+-- (e.g. Dad's side, Mom's side, My friend). Free text, optional. Additive; safe to re-run.
+-- =====================================================================================
+alter table if exists public.guests add column if not exists relation text;

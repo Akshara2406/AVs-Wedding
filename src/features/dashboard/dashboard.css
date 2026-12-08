@@ -1,0 +1,9 @@
+.dash-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-row { margin-top: 20px; }
+.dash-next { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; color: inherit; }
+.dash-next:hover strong { color: var(--berry); }
+.dash-when { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.dash-when.over { color: var(--danger); }
+.dash-spent .progress { margin-top: 6px; max-width: 220px; }
+@media (max-width: 900px) { .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .dash-spent .progress { max-width: none; } .responsive .data-table td.dash-spent { display: block; text-align: left; } }
