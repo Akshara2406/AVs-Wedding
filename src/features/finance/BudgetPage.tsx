@@ -55,7 +55,7 @@ export default function BudgetPage() {
   const expenseTitle = new Map(data.expenses.map((e) => [e.id, e.title]))
 
   const save = async (v: ExpenseFormValues) => {
-    if (await run(() => saveExpense(editing ?? null, v), editing ? 'Expense updated.' : 'Expense added.')) setEditing(undefined)
+    if (await run(() => saveExpense(editing ?? null, v, editing ? finance.expenses.get(editing.id)?.paid ?? 0 : 0), editing ? 'Expense updated.' : 'Expense added.')) setEditing(undefined)
   }
   const remove = async (e: Expense) => {
     const n = data.payments.filter((p) => p.expense_id === e.id).length
@@ -198,7 +198,7 @@ export default function BudgetPage() {
 
       {tab === 'budgets' && <BudgetEditor canEdit={canEdit} />}
 
-      {editing !== undefined && <ExpenseForm expense={editing} events={data.events} vendors={data.vendors} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
+      {editing !== undefined && <ExpenseForm expense={editing} events={data.events} vendors={data.vendors} defaultPayer={displayName} paidSoFar={editing ? finance.expenses.get(editing.id)?.paid ?? 0 : 0} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
       {picking && <PaymentPicker defaultPayer={displayName} onClose={() => setPicking(false)} />}
       {payFor && payFin && (
         <PaymentModal defaultPayer={displayName} existing={data.payments.filter((p) => p.expense_id === payFor.id)} onClose={() => setPayFor(null)}

@@ -1,7 +1,9 @@
 import { deleteRow, insertRow, removeStoredFile, saveCategoryBudget, saveSettings, updateRow, uploadFile } from '../../lib/api'
 import { nullable, parseAmount, requireAmount, requireText, ValidationError } from '../../lib/validations'
 import { supabase } from '../../lib/supabase'
+import { todayISO } from '../../lib/utils/format'
 import type { Expense } from '../../types'
+import { addPayment } from './paymentService'
 
 export type ExpenseFormValues = {
   title: string
@@ -16,11 +18,19 @@ export type ExpenseFormValues = {
   payment_due_date: string
   notes: string
   file: File | null
+  /** Optional payment recorded together with the expense (new or edit), and who paid it. */
+  paid_amount: string
+  paid_by: string
+  paid_method: string
 }
 
-export async function saveExpense(existing: Expense | null, v: ExpenseFormValues) {
+/** `paidSoFar` = net amount already paid on this expense (0 for a new one). */
+export async function saveExpense(existing: Expense | null, v: ExpenseFormValues, paidSoFar = 0) {
   const amount = requireAmount(v.amount, 'the amount', { min: 0.01 })!
   const linked = Boolean(v.vendor_id)
+  const paid = linked ? null : requireAmount(v.paid_amount, 'the amount paid', { allowEmpty: true })
+  if (paid && !v.paid_by.trim()) throw new ValidationError('Please enter who paid (the payee).')
+  if (paid && paid > amount - paidSoFar + 0.005) throw new ValidationError(`The payment cannot be more than the pending amount (${Math.max(0, amount - paidSoFar)}).`)
   const eventIds = linked || v.all_events ? [] : v.event_ids
   const category = v.category === 'Miscellaneous' && v.custom_category.trim() ? v.custom_category.trim() : v.category
   const receipt = v.file ? await uploadFile(`receipts/expenses/${existing?.id ?? 'new'}`, v.file) : null
@@ -45,6 +55,12 @@ export async function saveExpense(existing: Expense | null, v: ExpenseFormValues
       if (receipt && existing.receipt_path) await removeStoredFile(existing.receipt_path).catch(() => {})
     } else id = String((await insertRow('expenses', { ...payload, payment_status: 'unpaid' })).id)
     await syncExpenseEvents(id, eventIds)
+    if (paid && paid > 0) {
+      await addPayment({ kind: 'expense', id, name: payload.title, committed: amount, netPaid: paidSoFar }, {
+        amount: String(paid), date: todayISO(), payment_type: paidSoFar + paid >= amount - 0.005 ? 'final' : paidSoFar > 0 ? 'partial' : 'advance',
+        payment_method: v.paid_method, payer_name: v.paid_by, reference_number: '', notes: '', file: null, next_due_date: '',
+      }, [])
+    }
   } catch (e) {
     if (receipt) await removeStoredFile(receipt).catch(() => {})
     throw e
