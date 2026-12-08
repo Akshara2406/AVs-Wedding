@@ -1,5 +1,5 @@
--- AV's Wedding — ALL MIGRATIONS in order (1→8). Paste this whole file into Supabase → SQL Editor → Run.
--- Idempotent: safe to run again. Equivalent to running the eight files in supabase/migrations one by one.
+-- AV's Wedding — ALL MIGRATIONS in order (1→9). Paste this whole file into Supabase → SQL Editor → Run.
+-- Idempotent: safe to run again. Equivalent to running the nine files in supabase/migrations one by one.
 
 
 -- >>>>>>>>>> 20261208000100_additive_columns.sql
@@ -100,6 +100,7 @@ alter table if exists public.guest_event_invitations add column if not exists cr
 -- access_requests ------------------------------------------------------------------
 alter table if exists public.access_requests add column if not exists created_at timestamptz not null default now();
 
+
 -- >>>>>>>>>> 20261208000200_new_tables.sql
 -- =====================================================================================
 -- AV's Wedding — migration 2 of 5: new tables
@@ -136,6 +137,7 @@ create table if not exists public.vendor_documents (
   created_by  uuid default auth.uid(),
   created_at  timestamptz not null default now()
 );
+
 
 -- >>>>>>>>>> 20261208000300_integrity.sql
 -- =====================================================================================
@@ -292,6 +294,7 @@ create trigger trg_payments_sync_expense
   after insert or update or delete on public.payments
   for each row execute function public.av_sync_expense_payment_status();
 
+
 -- >>>>>>>>>> 20261208000400_rls_policies.sql
 -- =====================================================================================
 -- AV's Wedding — migration 4 of 5: Row Level Security
@@ -371,6 +374,7 @@ begin
   end if;
 end $$;
 
+
 -- >>>>>>>>>> 20261208000500_storage.sql
 -- =====================================================================================
 -- AV's Wedding — migration 5 of 5: private file storage (receipts, contracts)
@@ -400,6 +404,7 @@ create policy "wedding_files_update" on storage.objects for update to authentica
   with check (bucket_id = 'wedding-files' and public.can_edit_wedding());
 create policy "wedding_files_delete" on storage.objects for delete to authenticated
   using (bucket_id = 'wedding-files' and public.can_edit_wedding());
+
 
 -- >>>>>>>>>> 20261208000600_services.sql
 -- =====================================================================================
@@ -462,6 +467,7 @@ begin
   revoke all on public.vendor_events from anon;
   grant select, insert, update, delete on public.vendor_events to authenticated;
 end $$;
+
 
 -- >>>>>>>>>> 20261208000700_tasks_expenses_events.sql
 -- =====================================================================================
@@ -547,9 +553,32 @@ begin
   end loop;
 end $$;
 
+
 -- >>>>>>>>>> 20261208000800_guest_relation.sql
 -- =====================================================================================
 -- AV's Wedding — migration 8 of 8: optional "relation / side" on guests
 -- (e.g. Dad's side, Mom's side, My friend). Free text, optional. Additive; safe to re-run.
 -- =====================================================================================
 alter table if exists public.guests add column if not exists relation text;
+
+
+-- >>>>>>>>>> 20261208000900_optional_event_link.sql
+-- =====================================================================================
+-- AV's Wedding — migration 9: the old single "event_id" must not be forced
+-- Expenses, tasks and services can now cover one, several, all or no events (link tables +
+-- all_events), so the legacy event_id column has to accept NULL. Fixes:
+--   null value in column "event_id" of relation "expenses" violates not-null constraint
+-- Only relaxes a constraint (never drops data). Safe to run more than once.
+-- =====================================================================================
+do $$
+declare t text;
+begin
+  foreach t in array array['expenses','tasks','vendors'] loop
+    if exists (select 1 from information_schema.columns
+               where table_schema='public' and table_name=t and column_name='event_id' and is_nullable='NO') then
+      execute format('alter table public.%I alter column event_id drop not null', t);
+      raise notice '%.event_id is now optional', t;
+    end if;
+  end loop;
+end $$;
+

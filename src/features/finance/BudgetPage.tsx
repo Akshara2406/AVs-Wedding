@@ -16,6 +16,7 @@ import type { Expense } from '../../types'
 import BudgetEditor from './BudgetEditor'
 import ExpenseForm from './ExpenseForm'
 import PaymentList from './PaymentList'
+import { payerNames } from '../../lib/payers'
 import PaymentModal from './PaymentModal'
 import PaymentPicker from './PaymentPicker'
 import { deleteExpense, saveExpense, type ExpenseFormValues } from './financeService'
@@ -113,12 +114,13 @@ export default function BudgetPage() {
           <section className="card"><div className="card-head"><div><p className="eyebrow">SERVICE-WISE</p><h3>Services: agreed, paid and pending</h3></div></div>
             <div className="table-wrap responsive" style={{ border: 0 }}>
               <table className="data-table">
-                <thead><tr><th>Service</th><th className="right">Agreed</th><th className="right">Advance</th><th className="right">Paid</th><th className="right">Pending</th></tr></thead>
+                <thead><tr><th>Service</th><th className="right">Agreed</th><th className="right">Advance</th><th className="right">Paid</th><th>Paid by</th><th className="right">Pending</th></tr></thead>
                 <tbody>{data.vendors.map((v) => { const f = finance.vendors.get(v.id); return (
                   <tr key={v.id}><td className="cell-title" data-label="Service"><span className="cell-main">{v.category ?? v.name}</span><span className="cell-sub">{v.category ? `${v.name} · ` : ''}{serviceEventLabel(v, data.events, true)}</span></td>
                     <td className="right num" data-label="Agreed">{money(v.agreed_amount)}</td><td className="right num" data-label="Advance">{money(f?.advance)}</td><td className="right num" data-label="Paid">{money(f?.paid)}</td>
+                    <td data-label="Paid by">{payerNames(data.payments.filter((p) => p.vendor_id === v.id)) || '—'}</td>
                     <td className={`right num ${f && f.outstanding > 0 ? 'over' : 'good'}`} data-label="Pending">{money(f?.outstanding)}</td></tr>) })}
-                  {data.vendors.length === 0 && <tr><td colSpan={5} className="muted">No services yet.</td></tr>}</tbody>
+                  {data.vendors.length === 0 && <tr><td colSpan={6} className="muted">No services yet.</td></tr>}</tbody>
               </table>
             </div>
           </section>
@@ -138,7 +140,7 @@ export default function BudgetPage() {
           ) : expenses.length === 0 ? <EmptyState compact title="No expenses match these filters" /> : (
             <div className="table-wrap responsive">
               <table className="data-table">
-                <thead><tr><th>Expense</th><th>Events</th><th className="right">Amount</th><th className="right">Paid</th><th className="right">Pending</th><th>Status</th><th className="right">Actions</th></tr></thead>
+                <thead><tr><th>Expense</th><th>Events</th><th className="right">Amount</th><th className="right">Paid</th><th>Paid by</th><th className="right">Pending</th><th>Status</th><th className="right">Actions</th></tr></thead>
                 <tbody>
                   {expenses.map((e) => {
                     const f = finance.expenses.get(e.id)
@@ -148,6 +150,7 @@ export default function BudgetPage() {
                         <td data-label="Events">{e.vendor_id ? (() => { const sv = data.vendors.find((x) => x.id === e.vendor_id); return sv ? eventsLabel(sv, data.events, { short: true }) : '—' })() : eventsLabel(e, data.events, { short: true })}</td>
                         <td className="right num" data-label="Amount">{money(e.actual_amount ?? e.estimated_amount)}</td>
                         <td className="right num" data-label="Paid">{e.vendor_id ? '—' : money(f?.paid)}</td>
+                        <td data-label="Paid by">{e.vendor_id ? '—' : payerNames(data.payments.filter((p) => p.expense_id === e.id)) || '—'}</td>
                         <td className={`right num ${f && f.outstanding > 0 && !e.vendor_id ? 'over' : ''}`} data-label="Pending">{e.vendor_id ? '—' : money(f?.outstanding)}</td>
                         <td data-label="Status">{e.vendor_id ? <span className="badge badge-info">Inside a service</span> : <StatusBadge status={f?.status ?? 'unpaid'} />}</td>
                         <td data-label="Actions"><span className="row-actions">

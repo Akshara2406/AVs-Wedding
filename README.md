@@ -60,7 +60,7 @@ rename, truncate or disable RLS, and are safe to run more than once.
 **Easiest:** Supabase → **SQL Editor** → New query → paste the whole of `supabase/run_all_migrations.sql` → **Run**.
 Read the output: `NOTICE` lines explain anything skipped because of unusual legacy data.
 
-**Or one by one**, in this order (`supabase/migrations/`; the file above is just these eight joined together):
+**Or one by one**, in this order (`supabase/migrations/`; the file above is just these nine joined together):
 
 | # | File | What it does |
 |---|---|---|
@@ -72,6 +72,7 @@ Read the output: `NOTICE` lines explain anything skipped because of unusual lega
 | 6 | `20261208000600_services.sql` | `vendors.all_events`, new `vendor_events` table (a service can cover one, several or all events; old single-event links are copied), makes contact columns optional if your table forced them |
 | 7 | `20261208000700_tasks_expenses_events.sql` | `all_events` + new `task_events` / `expense_events` tables (tasks and expenses can cover one, several or all events; old links copied), makes due/expense dates and attachment columns optional if your table forced them |
 | 8 | `20261208000800_guest_relation.sql` | adds an optional `guests.relation` column (Dad's side, Mom's side, My friend…) |
+| 9 | `20261208000900_optional_event_link.sql` | lets the old single `event_id` on expenses / tasks / services be empty (fixes “null value in column event_id … violates not-null constraint”) |
 
 `supabase/inspect_schema.sql` is a read-only query listing your current columns, policies and constraints — useful before and after.
 After running, open the app → **Settings → Database check** to confirm every expected table/column is present.

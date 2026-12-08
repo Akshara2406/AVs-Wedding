@@ -36,3 +36,14 @@ export function paidByPerson(payments: Payment[]): PayerTotal[] {
     .map((x) => ({ ...x, paid: Math.round(x.paid * 100) / 100 }))
     .sort((a, b) => (a.name === NO_PAYER ? 1 : b.name === NO_PAYER ? -1 : b.paid - a.paid))
 }
+
+/** Comma-separated names of the people who paid, e.g. "Vishal, Akshara". Empty string when nothing is recorded. */
+export function payerNames(payments: Payment[]): string {
+  const seen = new Map<string, string>()
+  for (const p of payments) {
+    if (p.payment_type === 'refund') continue
+    const name = clean(p.payer_name)
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name)
+  }
+  return [...seen.values()].join(', ')
+}
