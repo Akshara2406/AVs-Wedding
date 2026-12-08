@@ -3,8 +3,8 @@ import { computeFinance, normalizeCategory } from './finance'
 import type { EventRecord, Expense, Payment, Vendor } from '../types'
 
 const ev = (id: string, budget = 0): EventRecord => ({ id, name: id, description: null, event_date: null, start_time: null, end_time: null, venue: null, venue_address: null, budget, notes: null, status: 'planned', created_at: null })
-const vendor = (id: string, agreed: number, event_id: string | null = null, category: string | null = 'Photography'): Vendor => ({ id, event_id, name: id, category, contact_person: null, phone: null, email: null, address: null, agreed_amount: agreed, payment_due_date: null, notes: null, created_at: null })
-const expense = (id: string, p: Partial<Expense> = {}): Expense => ({ id, title: id, category: 'Gifts', event_id: null, vendor_id: null, estimated_amount: 0, actual_amount: null, expense_date: null, payment_due_date: null, payment_status: 'unpaid', notes: null, receipt_path: null, created_at: null, ...p })
+const vendor = (id: string, agreed: number, event_id: string | null = null, category: string | null = 'Photography'): Vendor => ({ id, event_id, event_ids: event_id ? [event_id] : [], all_events: false, name: id, category, contact_person: null, phone: null, email: null, address: null, agreed_amount: agreed, payment_due_date: null, notes: null, created_at: null })
+const expense = (id: string, p: Partial<Expense> = {}): Expense => ({ id, title: id, category: 'Gifts', event_id: null, event_ids: p.event_id ? [p.event_id] : [], all_events: false, vendor_id: null, estimated_amount: 0, actual_amount: null, expense_date: null, payment_due_date: null, payment_status: 'unpaid', notes: null, receipt_path: null, created_at: null, ...p })
 const pay = (id: string, p: Partial<Payment>): Payment => ({ id, vendor_id: null, expense_id: null, amount: 0, date: '2026-01-01', payment_type: 'partial', payment_method: null, payer_name: null, reference_number: null, receipt_path: null, notes: null, created_at: null, ...p })
 const run = (o: { events?: EventRecord[]; vendors?: Vendor[]; expenses?: Expense[]; payments?: Payment[]; total?: number | null }) =>
   computeFinance({ events: o.events ?? [], vendors: o.vendors ?? [], expenses: o.expenses ?? [], payments: o.payments ?? [], settings: { total_budget: o.total ?? null }, categoryBudgets: [] })
@@ -87,5 +87,45 @@ describe('computeFinance', () => {
     expect(f.byCategory.find((c) => c.category === 'Photography')!.committed).toBe(150)
     expect(normalizeCategory('other')).toBe('Miscellaneous')
     expect(normalizeCategory('')).toBe('Uncategorised')
+  })
+})
+
+describe('services covering several events', () => {
+  const events = [ev('e1', 0), ev('e2', 0), ev('e3', 0)]
+  it('splits an all-events service equally and keeps totals unchanged', () => {
+    const v: Vendor = { ...vendor('makeup', 90000), all_events: true }
+    const r = run({ events, vendors: [v], payments: [pay('p1', { vendor_id: 'makeup', amount: 30000, payment_type: 'advance' })] })
+    const rows = r.byEvent.filter((e) => e.eventId)
+    expect(rows.map((e) => e.vendorContracts)).toEqual([30000, 30000, 30000])
+    expect(rows.map((e) => e.paid)).toEqual([10000, 10000, 10000])
+    expect(r.totals.vendorContracts).toBe(90000)
+    expect(r.totals.paid).toBe(30000)
+    expect(r.totals.outstanding).toBe(60000)
+  })
+  it('splits a two-event service between just those events', () => {
+    const v: Vendor = { ...vendor('photo', 100000), event_ids: ['e1', 'e3'] }
+    const r = run({ events, vendors: [v] })
+    const by = new Map(r.byEvent.map((e) => [e.eventId, e.vendorContracts]))
+    expect(by.get('e1')).toBe(50000)
+    expect(by.get('e2')).toBe(0)
+    expect(by.get('e3')).toBe(50000)
+    expect(r.byEvent.reduce((s, e) => s + e.vendorContracts, 0)).toBe(100000)
+  })
+})
+
+describe('paid by person', () => {
+  it('adds up what each person paid, ignoring case, netting refunds, and matches total paid', async () => {
+    const { paidByPerson, NO_PAYER } = await import('./payers')
+    const ps = [
+      pay('1', { vendor_id: 'v', amount: 20000, payer_name: 'Akshara' }),
+      pay('2', { vendor_id: 'v', amount: 10000, payer_name: ' akshara ' }),
+      pay('3', { expense_id: 'e', amount: 5000, payer_name: 'Vishal' }),
+      pay('4', { vendor_id: 'v', amount: 2000, payer_name: 'Vishal', payment_type: 'refund' }),
+      pay('5', { expense_id: 'e', amount: 1500, payer_name: null }),
+    ]
+    const r = paidByPerson(ps)
+    expect(r.map((x) => [x.name, x.paid])).toEqual([['Akshara', 30000], ['Vishal', 3000], [NO_PAYER, 1500]])
+    const f = run({ vendors: [vendor('v', 100000)], expenses: [expense('e', { estimated_amount: 8000, actual_amount: 8000 })], payments: ps })
+    expect(r.reduce((s, x) => s + x.paid, 0)).toBe(f.totals.paid)
   })
 })

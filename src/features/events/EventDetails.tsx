@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { serviceEventLabel, serviceInEvent } from '../../lib/eventLinks'
 import { CalendarDays, MapPin, Pencil } from 'lucide-react'
 import Modal from '../../components/modals/Modal'
 import { StatusBadge, Tabs } from '../../components/common/ui'
@@ -14,9 +15,9 @@ export default function EventDetails({ event, canEdit, onEdit, onClose }: { even
   const { data, finance } = useWedding()
   const [tab, setTab] = useState<Tab>('overview')
   const f = finance.byEvent.find((e) => e.eventId === event.id)
-  const vendors = data.vendors.filter((v) => v.event_id === event.id)
-  const tasks = data.tasks.filter((t) => t.event_id === event.id)
-  const expenses = data.expenses.filter((e) => e.event_id === event.id)
+  const vendors = data.vendors.filter((v) => serviceInEvent(v, event.id, data.events))
+  const tasks = data.tasks.filter((t) => serviceInEvent(t, event.id, data.events))
+  const expenses = data.expenses.filter((e) => serviceInEvent(e, event.id, data.events))
   const invites = data.invitations.filter((i) => i.event_id === event.id)
   const guestName = new Map(data.guests.map((g) => [g.id, g.name]))
 
@@ -28,7 +29,7 @@ export default function EventDetails({ event, canEdit, onEdit, onClose }: { even
         {canEdit && <button className="btn btn-primary" type="button" onClick={onEdit}><Pencil size={15} /> Edit event</button>}
       </>}>
       <Tabs value={tab} onChange={setTab} tabs={[
-        { id: 'overview', label: 'Overview' }, { id: 'vendors', label: 'Vendors', count: vendors.length },
+        { id: 'overview', label: 'Overview' }, { id: 'vendors', label: 'Services', count: vendors.length },
         { id: 'guests', label: 'Guests', count: invites.length }, { id: 'tasks', label: 'Tasks', count: tasks.length },
         { id: 'expenses', label: 'Expenses', count: expenses.length },
       ]} />
@@ -49,7 +50,7 @@ export default function EventDetails({ event, canEdit, onEdit, onClose }: { even
           <div>
             <p className="eyebrow" style={{ marginBottom: 6 }}>Budget & finances</p>
             <div className="kv"><span>Event budget</span><strong>{money(event.budget)}</strong></div>
-            <div className="kv"><span>Vendor contracts</span><strong>{money(f?.vendorContracts)}</strong></div>
+            <div className="kv"><span>Services (agreed)</span><strong>{money(f?.vendorContracts)}</strong></div>
             <div className="kv"><span>Other expenses</span><strong>{money(f?.otherExpenses)}</strong></div>
             <div className="kv"><span>Total expenses</span><strong>{money(f?.committed)}</strong></div>
             <div className="kv"><span>Paid so far</span><strong>{money(f?.paid)}</strong></div>
@@ -59,10 +60,10 @@ export default function EventDetails({ event, canEdit, onEdit, onClose }: { even
         </div>
       )}
 
-      {tab === 'vendors' && (vendors.length === 0 ? <p className="muted">No vendors are assigned to this event.</p> : (
+      {tab === 'vendors' && (vendors.length === 0 ? <p className="muted">No services are assigned to this event.</p> : (
         <div className="list">{vendors.map((v) => { const vf = finance.vendors.get(v.id); return (
-          <div className="list-row" key={v.id}><span className="list-row-main"><strong>{v.name}</strong><span>{v.category ?? 'Vendor'}</span></span>
-            <span className="list-row-side"><strong>{money(v.agreed_amount)}</strong><span className="muted" style={{ fontSize: 12 }}>{money(vf?.outstanding)} due</span></span></div>) })}</div>
+          <div className="list-row" key={v.id}><span className="list-row-main"><strong>{v.category ?? v.name}</strong><span>{v.category ? `${v.name} · ` : ''}{serviceEventLabel(v, data.events, true)}</span></span>
+            <span className="list-row-side"><strong>{money(v.agreed_amount)}</strong><span className="muted" style={{ fontSize: 12 }}>{money(vf?.outstanding)} pending</span></span></div>) })}</div>
       ))}
 
       {tab === 'guests' && (invites.length === 0 ? <p className="muted">No guests have been invited to this event.</p> : (

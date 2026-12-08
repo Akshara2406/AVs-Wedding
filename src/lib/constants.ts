@@ -43,7 +43,7 @@ export const label = (value: string | null | undefined) =>
 export const NAV_ITEMS = [
   { id: 'overview', label: 'Overview' },
   { id: 'events', label: 'Events' },
-  { id: 'vendors', label: 'Vendors' },
+  { id: 'vendors', label: 'Services' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'guests', label: 'Guests' },
   { id: 'budget', label: 'Budget & Expenses' },

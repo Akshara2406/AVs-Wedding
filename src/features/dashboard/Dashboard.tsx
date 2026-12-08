@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { inEvent } from '../../lib/eventLinks'
+import { NO_PAYER, paidByPerson } from '../../lib/payers'
 import {
   AlertTriangle, CalendarCheck, CalendarClock, CalendarDays, CheckCircle2, CreditCard, ListTodo,
   RefreshCw, Store, Users, Wallet, Banknote, PiggyBank,
@@ -13,6 +15,8 @@ import { paymentDeadlines, recentActivity, upcomingDeadlines } from './dashboard
 
 export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) => void }) {
   const { data, finance, loading, loaded, error, reload } = useWedding()
+
+  const payers = useMemo(() => paidByPerson(data.payments), [data.payments])
 
   const view = useMemo(() => {
     const tasks = taskStats(data.tasks)
@@ -44,7 +48,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
   return (
     <div className="page">
       <PageHeader eyebrow="THE BIG PICTURE" title="Wedding overview"
-        lede="Every figure here is calculated live from your events, vendors, expenses, payments, tasks and guests."
+        lede="Every figure here is calculated live from your events, services, expenses, payments, tasks and guests."
         actions={<button className="btn btn-secondary" type="button" onClick={() => void reload()} disabled={loading}><RefreshCw size={15} /> Refresh</button>} />
 
       {error && <p className="feedback error" style={{ marginBottom: 16 }}>{error}</p>}
@@ -57,14 +61,14 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
 
       <div className="stat-grid">
         <StatCard tone="highlight" icon={<PiggyBank size={18} />} label="Wedding budget" value={money(t.budget)} foot={`${money(t.remaining)} remaining`} />
-        <StatCard icon={<Wallet size={18} />} label="Total expenses" value={money(t.committed)} foot="Vendor contracts + other expenses" />
+        <StatCard icon={<Wallet size={18} />} label="Total expenses" value={money(t.committed)} foot="Services + other expenses" />
         <StatCard icon={<CreditCard size={18} />} label="Paid so far" value={money(t.paid)} foot={`${paidShare}% of expenses`} tone="good" />
         <StatCard icon={<Banknote size={18} />} label="Outstanding" value={money(t.outstanding)} foot="Still to pay" tone={t.outstanding > 0 ? 'danger' : 'default'} />
         <StatCard icon={<CalendarDays size={18} />} label="Events" value={data.events.length} foot={`${view.upcoming} upcoming · ${view.completed} completed`} />
         <StatCard icon={<CalendarClock size={18} />} label="Upcoming events" value={view.upcoming} foot="Not yet completed" />
         <StatCard icon={<CalendarCheck size={18} />} label="Completed events" value={view.completed} foot="Finished celebrations" />
         <StatCard icon={<ListTodo size={18} />} label="Pending tasks" value={view.tasks.pending} foot={`${view.tasks.overdue.length} overdue · ${view.tasks.today.length} due today`} tone={view.tasks.overdue.length ? 'danger' : 'default'} />
-        <StatCard icon={<Store size={18} />} label="Vendors" value={data.vendors.length} foot={`${data.deliverables.filter((d) => d.status === 'pending' || d.status === 'in_progress').length} deliverables open`} />
+        <StatCard icon={<Store size={18} />} label="Services" value={data.vendors.length} foot={`${data.deliverables.filter((d) => d.status === 'pending' || d.status === 'in_progress').length} deliverables open`} />
         <StatCard icon={<Users size={18} />} label="Guests" value={data.guests.length} foot={`${view.guests.confirmed} confirmed · ${view.guests.expectedAttendees} expected attendees`} />
       </div>
 
@@ -78,14 +82,26 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
           <Donut data={finance.byCategory.map((c) => ({ name: c.category, value: c.committed }))} />
         </section>
         <section className="card">
-          <div className="card-head"><div><p className="eyebrow">EVENT-WISE BREAKDOWN</p><h3>Vendor contracts vs other expenses</h3></div></div>
-          <GroupedBars stacked data={eventRows} series={[{ key: 'vendorContracts', name: 'Vendor contracts' }, { key: 'otherExpenses', name: 'Other expenses' }]} />
+          <div className="card-head"><div><p className="eyebrow">EVENT-WISE BREAKDOWN</p><h3>Services vs other expenses</h3></div></div>
+          <GroupedBars stacked data={eventRows} series={[{ key: 'vendorContracts', name: 'Services' }, { key: 'otherExpenses', name: 'Other expenses' }]} />
         </section>
         <section className="card">
           <div className="card-head"><div><p className="eyebrow">PAYMENT STATUS</p><h3>Paid vs outstanding</h3></div></div>
           <Donut data={[{ name: 'Paid', value: Math.max(0, t.paid) }, { name: 'Outstanding', value: t.outstanding }]} centre={`${paidShare}%`} />
         </section>
       </div>
+
+      <section className="card" style={{ marginTop: 20 }}>
+        <div className="card-head"><div><p className="eyebrow">WHO PAID</p><h3>Paid by</h3></div>
+          <span className="muted" style={{ fontSize: 13 }}>Total paid {money(t.paid)}</span></div>
+        {payers.length === 0 ? <p className="muted">Once payments are recorded with a “Paid by” name, you will see how much each person has paid.</p> : (
+          <div className="stack-sm">
+            {payers.map((x) => (
+              <Progress key={x.name} label={x.name} value={pct(Math.max(0, x.paid), Math.max(1, t.paid))} right={`${money(x.paid)} · ${x.count} payment${x.count > 1 ? 's' : ''}`} tone={x.name === NO_PAYER ? 'warn' : undefined} />
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="card-grid grid-main-side" style={{ marginTop: 20 }}>
         <section className="card">
@@ -101,7 +117,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
           <p className="eyebrow" style={{ marginBottom: 10 }}>EVENT-WISE TASKS</p>
           <div className="stack-sm">
             {data.events.map((e) => {
-              const list = data.tasks.filter((x) => x.event_id === e.id)
+              const list = data.tasks.filter((x) => inEvent(x, e.id, data.events))
               const done = list.filter((x) => x.status === 'completed').length
               return <Progress key={e.id} label={e.name} value={pct(done, list.length)} right={`${done}/${list.length}`} />
             })}
@@ -127,7 +143,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
 
       <section className="card" style={{ marginTop: 20 }}>
         <div className="card-head"><div><p className="eyebrow">WHAT'S NEW</p><h3>Recent activity</h3></div></div>
-        {view.activity.length === 0 ? <p className="muted">Activity will appear here as you add vendors, payments, tasks and guests.</p> : (
+        {view.activity.length === 0 ? <p className="muted">Activity will appear here as you add services, payments, tasks and guests.</p> : (
           <div className="list">
             {view.activity.map((a) => (
               <div key={a.id} className="list-row">

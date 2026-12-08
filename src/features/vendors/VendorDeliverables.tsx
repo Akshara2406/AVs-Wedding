@@ -57,7 +57,7 @@ export default function VendorDeliverables({ vendorId, items, canEdit }: Props) 
         <div><p className="eyebrow">PROMISED SERVICES</p><h3>Deliverables &amp; deadlines</h3></div>
         {canEdit && <button className="btn btn-secondary btn-sm" type="button" onClick={() => setEditing(null)}><Plus size={15} /> Add deliverable</button>}
       </div>
-      {items.length === 0 ? <div className="state-box compact"><ClipboardCheck size={20} /><p>No deliverables listed for this vendor yet.</p></div> : (
+      {items.length === 0 ? <div className="state-box compact"><ClipboardCheck size={20} /><p>No deliverables listed for this service yet.</p></div> : (
         <div className="list">
           {items.map((d) => {
             const open = d.status === 'pending' || d.status === 'in_progress'

@@ -5,14 +5,16 @@ import { toVendorDocument } from '../../lib/normalize'
 import type { DeliverableStatus, VendorDeliverable, VendorDocument } from '../../types'
 
 export type VendorFormValues = {
-  name: string; event_id: string; category: string; contact_person: string; phone: string
+  name: string; event_ids: string[]; all_events: boolean; category: string; contact_person: string; phone: string
   email: string; address: string; agreed_amount: string; payment_due_date: string; notes: string
 }
 
 export async function saveVendor(id: string | null, v: VendorFormValues) {
   const payload = {
-    name: requireText(v.name, 'Please enter the vendor or company name.'),
-    event_id: v.event_id || null,
+    name: requireText(v.name, 'Please enter the service name.'),
+    all_events: v.all_events,
+    // Legacy single-event column: set only when exactly one event is chosen.
+    event_id: !v.all_events && v.event_ids.length === 1 ? v.event_ids[0] : null,
     category: nullable(v.category),
     contact_person: nullable(v.contact_person),
     phone: optionalPhone(v.phone),
@@ -22,8 +24,19 @@ export async function saveVendor(id: string | null, v: VendorFormValues) {
     payment_due_date: v.payment_due_date || null,
     notes: nullable(v.notes),
   }
+  let vendorId = id
   if (id) await updateRow('vendors', id, payload)
-  else await insertRow('vendors', payload)
+  else vendorId = String((await insertRow('vendors', payload)).id)
+  await syncServiceEvents(vendorId!, v.all_events ? [] : v.event_ids)
+}
+
+/** Replace the set of events this service covers. */
+async function syncServiceEvents(vendorId: string, eventIds: string[]) {
+  const { error: delErr } = await supabase.from('vendor_events').delete().eq('vendor_id', vendorId)
+  if (delErr) throw new Error(delErr.message)
+  if (!eventIds.length) return
+  const { error } = await supabase.from('vendor_events').insert(eventIds.map((event_id) => ({ vendor_id: vendorId, event_id })))
+  if (error) throw new Error(error.message)
 }
 
 export async function deleteVendor(id: string, docs: VendorDocument[]) {

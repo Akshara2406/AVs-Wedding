@@ -67,6 +67,7 @@ export default function ReportsPage() {
         </ReportCard>
         <ReportCard report={by('vendors')} />
         <ReportCard report={by('outstanding')} />
+        <ReportCard report={by('paidby')} />
         <ReportCard report={by('categories')}>
           <Donut data={finance.byCategory.map((c) => ({ name: c.category, value: c.committed }))} />
           <div style={{ height: 12 }} />

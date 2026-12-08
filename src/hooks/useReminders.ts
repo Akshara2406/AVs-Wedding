@@ -28,7 +28,7 @@ export function useReminders() {
     }
     if (s.notify_deliverables) {
       const n = data.deliverables.filter((d) => (d.status === 'pending' || d.status === 'in_progress') && d.due_date && d.due_date <= limit).length
-      if (n) parts.push(`${n} vendor deliverable${n > 1 ? 's' : ''} due or overdue`)
+      if (n) parts.push(`${n} service deliverable${n > 1 ? 's' : ''} due or overdue`)
     }
     if (s.notify_payments) {
       const vendors = data.vendors.filter((v) => v.payment_due_date && v.payment_due_date <= limit && (finance.vendors.get(v.id)?.outstanding ?? 0) > 0).length

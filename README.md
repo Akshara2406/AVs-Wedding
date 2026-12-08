@@ -2,7 +2,7 @@
 
 React 19 · TypeScript (strict) · Vite · Supabase (Postgres, Auth, Storage) · installable PWA.
 
-One integrated app covering: **Dashboard & Events**, **Vendors / payments / deliverables / documents**, **Tasks / checklists / comments**,
+One integrated app covering: **Dashboard & Events**, **Services (photography, makeup… with advance / part / final payments, deliverables, documents)**, **Tasks / checklists / comments**,
 **Guests / per-event invitations / CSV import & export**, **Budget / expenses / payments** (no double counting),
 **Reports (CSV + print/PDF)**, **Settings**, and an **offline-aware PWA**.
 
@@ -60,7 +60,7 @@ rename, truncate or disable RLS, and are safe to run more than once.
 **Easiest:** Supabase → **SQL Editor** → New query → paste the whole of `supabase/run_all_migrations.sql` → **Run**.
 Read the output: `NOTICE` lines explain anything skipped because of unusual legacy data.
 
-**Or one by one**, in this order (`supabase/migrations/`):
+**Or one by one**, in this order (`supabase/migrations/`; the file above is just these seven joined together):
 
 | # | File | What it does |
 |---|---|---|
@@ -69,23 +69,34 @@ Read the output: `NOTICE` lines explain anything skipped because of unusual lega
 | 3 | `20261208000300_integrity.sql` | `NOT VALID` check constraints (existing rows untouched), indexes, duplicate-payment-reference index, FK delete behaviour, trigger syncing `expenses.payment_status` |
 | 4 | `20261208000400_rls_policies.sql` | table GRANTs for signed-in users (fixes "permission denied for table …"; RLS still decides the rows), RLS on the new tables (read: members, write: editors); existing tables keep your policies — a default set is added only to an existing table that has **no** policy |
 | 5 | `20261208000500_storage.sql` | one **private** bucket `wedding-files` (10 MB; pdf/jpg/png/webp/heic) with member-read / editor-write policies |
+| 6 | `20261208000600_services.sql` | `vendors.all_events`, new `vendor_events` table (a service can cover one, several or all events; old single-event links are copied), makes contact columns optional if your table forced them |
+| 7 | `20261208000700_tasks_expenses_events.sql` | `all_events` + new `task_events` / `expense_events` tables (tasks and expenses can cover one, several or all events; old links copied), makes due/expense dates and attachment columns optional if your table forced them |
 
 `supabase/inspect_schema.sql` is a read-only query listing your current columns, policies and constraints — useful before and after.
 After running, open the app → **Settings → Database check** to confirm every expected table/column is present.
 
-**Deleting a vendor** also deletes its payments, deliverables, documents and any expense line items linked to it (cascade). The app warns first.
+**Deleting a service** also deletes its payments, deliverables, documents and any expense line items linked to it (cascade). The app warns first.
+
+### Services, events and payments
+* A **service** (e.g. *Makeup*, provided by *Glow Studio*) can cover **one event, several events, or all events**. Contact details are optional.
+* Record **advance, part and final payments inside the service** (Services → pick one → *Advance / Part payment / Final payment*), or from **Budget & Expenses → Payments → Record payment** (you choose the service, it shows what is pending). Either way the payment is stored once, appears in both places, and reduces that service's **pending** amount.
+* In per-event totals, a service or expense covering several events is split equally between them, so event rows always add up to the overall total.
+* **Tasks** can be general, tied to one or several events, or common to all events; the due date is optional.
+* **Expenses** have one amount (no estimated/actual), an optional date and attachment, a category of your own under *Miscellaneous*, one/several/all events, and can be placed inside an existing service. When adding one you can also enter what is already paid and **who paid**.
+* **Guests**: add the guest and, in the same form, tick which events they are invited to and whether each invitation has been **sent**. Tap an event chip in the guest list to flip sent / not sent; filter by “invitation not sent yet”.
+* **Who paid**: every payment has a *Paid by* name. The Overview shows how much each person has paid (refunds subtracted), and Reports has a “Payments by person” table.
 
 ### Access control
 Sign-in is by **email one-time code**. A signed-in user who is not in `wedding_members` sees a "waiting for approval" screen and creates an
 `access_requests` row; an admin approves it in **Settings → Access requests**. Roles `admin` and `editor` can edit; any other role is read-only
 in the UI, and RLS enforces the same rule in the database.
 
-## 3. How money is counted (Budget, Vendors, Reports all use `src/lib/finance.ts`)
+## 3. How money is counted (Budget, Services, Reports all use `src/lib/finance.ts`)
 
-* A vendor's **commitment** = its `agreed_amount`.
-* Expenses linked to a vendor are **line items inside that contract** (informational) — they are *not* added on top.
+* A service's **commitment** = its `agreed_amount` (the database table is still called `vendors`; only the wording in the app changed).
+* Expenses linked to a service are **line items inside that service's amount** (informational) — they are *not* added on top.
 * A stand-alone expense counts `actual_amount` if set, otherwise `estimated_amount`.
-* Every payment is counted **once**: against its vendor; else the vendor of its linked expense; else its stand-alone expense; else it is "unallocated" (still included in total paid).
+* Every payment is counted **once**: against its service; else the service of its linked expense; else its stand-alone expense; else it is "unallocated" (still included in total paid).
 * Refunds are negative payments. **Overpaid** is reported separately; **outstanding** never goes below 0.
 * Duplicate payment references and payments above the outstanding balance are rejected with clear messages.
 
@@ -98,7 +109,7 @@ Reminders (tasks, payments, deliverables due) appear as a toast — and a browse
 
 ## 5. Deploy: Supabase + Vercel  ⏳ (needs your accounts)
 
-1. **Supabase:** run the migrations (section 2). *Authentication → Providers → Email*: enabled; make sure the email template includes `{{ .Token }}` (the 6-digit code).
+1. **Supabase:** run the migrations (section 2). *Authentication → Providers → Email*: enabled; make sure the email template includes `{{ .Token }}` (the sign-in code).
 2. **Seed your first member** (once, SQL Editor): `insert into public.wedding_members (email, role) values ('you@example.com','admin');` (confirm column names with `inspect_schema.sql` if your table differs).
 3. **Vercel:** import the project (Framework: Vite; build `npm run build`; output `dist` — `vercel.json` already sets this, the SPA rewrite and security headers).
    Add Environment Variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Production and Preview), then deploy.
@@ -123,10 +134,10 @@ public/       PWA manifest, service worker, offline page, icons
 | Phase | Feature | Status | Evidence |
 |---|---|---|---|
 | 1 | Dashboard (stats, charts, deadlines, activity), event CRUD, status, event detail | ✅ | browser walkthrough (mock backend); charts rendered |
-| 2 | Vendors CRUD, categories, deliverables, payments (overpay + duplicate-reference rejection, correct balances), documents in private bucket | ✅ UI/logic · ⏳ file upload on your bucket | walkthrough; upload needs your Storage |
-| 3 | Tasks CRUD, priority/status, due dates, checklist, comments | ✅ | walkthrough |
-| 4 | Guests CRUD, event-specific invitations & RSVP, validated CSV import / export, stats | ✅ | walkthrough + CSV unit tests |
-| 5 | Category budgets, expenses, payments, no double counting, overpaid/outstanding | ✅ | 24 unit tests + walkthrough totals |
+| 2 | Services (was “vendors”) CRUD, optional contacts, one/several/all events, categories, advance/part/final payment tracker, deliverables, payments (overpay + duplicate-reference rejection, correct balances), documents in private bucket | ✅ UI/logic · ⏳ file upload on your bucket | walkthrough; upload needs your Storage |
+| 3 | Tasks CRUD (general / one / several / all events, optional due date), priority/status, checklist, comments | ✅ | walkthrough |
+| 4 | Guests CRUD with per-event invitation checklist (invited + sent), RSVP, validated CSV import / export, stats | ✅ | walkthrough + CSV unit tests |
+| 5 | Category budgets, single-amount expenses (custom category, multi-event, service link, optional date/file), payments with payer tracking, overview “Paid by”, no double counting | ✅ | 27 unit tests + walkthrough totals |
 | 6 | Reports (10 tables) with CSV + print/PDF; Settings (theme, name, currency, budget, reminders, data export, DB check, access approval); PWA | ✅ build · ⏳ install on your domain | build output; preview served manifest, icons, `sw.js` |
 | — | Responsive (sidebar ↔ bottom nav, tables ↔ cards, bottom-sheet modals), light/dark | ✅ | no horizontal overflow on all 8 pages at 390 px and 768 px; dark mode + modal checked |
 | — | Email OTP auth, `wedding_members` gate, RLS | ✅ logic · ⏳ on your project | migrations tested on local Postgres; not run on your Supabase |
@@ -134,9 +145,9 @@ public/       PWA manifest, service worker, offline page, icons
 ## 8. Production readiness report
 
 **Verified in this build**
-* `tsc -b` strict: clean · `eslint`: clean · `vitest`: 24/24 · `vite build`: succeeds (charts lazy-loaded).
+* `tsc -b` strict: clean · `eslint`: clean · `vitest`: 27/27 · `vite build`: succeeds (charts lazy-loaded).
 * Migrations applied twice on a clean local Postgres 17 with a stub of Supabase auth/storage: idempotent; constraints, trigger and cascades behave.
-* Browser journey on a **mock** PostgREST/GoTrue server: login, event, vendor, deliverable, payment, task + checklist + comment, guest + invitation + CSV import, expenses/budget totals.
+* Browser journey on a **mock** PostgREST/GoTrue server: login, event, service (two events, no contact details), advance + part payment from both places, deliverable, payment, task + checklist + comment, guest + invitation + CSV import, expenses/budget totals.
 * Secrets scan: no `service_role` key or JWT in source; no `.env` shipped, only `.env.example`.
 * Service worker never intercepts cross-origin (Supabase) requests; private data is not cached.
 
@@ -157,6 +168,6 @@ public/       PWA manifest, service worker, offline page, icons
 - [ ] Insert yourself into `wedding_members` as admin
 - [ ] Set Vercel env vars, deploy, set Supabase Site URL + Redirect URLs
 - [ ] Sign in with OTP; Settings → Database check shows all green
-- [ ] Create an event, vendor + payment, upload a document, export a report
+- [ ] Create an event, a service + advance payment, upload a document, export a report
 - [ ] Second account: request access → approve → confirm a read-only role cannot edit
 - [ ] Install the PWA on a phone; test the offline banner

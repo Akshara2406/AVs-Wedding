@@ -1,5 +1,5 @@
--- AV's Wedding — ALL MIGRATIONS in order (1→5). Paste this whole file into Supabase → SQL Editor → Run.
--- Idempotent: safe to run again. Equivalent to running the five files in supabase/migrations one by one.
+-- AV's Wedding — ALL MIGRATIONS in order (1→7). Paste this whole file into Supabase → SQL Editor → Run.
+-- Idempotent: safe to run again. Equivalent to running the seven files in supabase/migrations one by one.
 
 
 -- >>>>>>>>>> 20261208000100_additive_columns.sql
@@ -400,3 +400,149 @@ create policy "wedding_files_update" on storage.objects for update to authentica
   with check (bucket_id = 'wedding-files' and public.can_edit_wedding());
 create policy "wedding_files_delete" on storage.objects for delete to authenticated
   using (bucket_id = 'wedding-files' and public.can_edit_wedding());
+
+-- >>>>>>>>>> 20261208000600_services.sql
+-- =====================================================================================
+-- AV's Wedding — migration 6 of 6: services that cover one, several or all events
+--  * vendors.all_events            : service applies to every event
+--  * vendor_events (new table)     : which events a service covers (many-to-many)
+--  * contact details optional      : drops NOT NULL on vendors contact columns if your table had it
+-- The "vendors" table keeps its name (it holds the services/bookings); only the app wording changed.
+-- Additive and safe to run more than once. Existing vendors.event_id values are copied across.
+-- =====================================================================================
+
+alter table if exists public.vendors add column if not exists all_events boolean not null default false;
+
+-- Contact details must never be forced -------------------------------------------------
+do $$
+declare c text;
+begin
+  if to_regclass('public.vendors') is null then return; end if;
+  foreach c in array array['contact_person','phone','email','address','category','notes'] loop
+    if exists (select 1 from information_schema.columns
+               where table_schema='public' and table_name='vendors' and column_name=c and is_nullable='NO') then
+      execute format('alter table public.vendors alter column %I drop not null', c);
+      raise notice 'vendors.% is now optional', c;
+    end if;
+  end loop;
+end $$;
+
+-- Which events does a service cover? ----------------------------------------------------
+do $$
+begin
+  if to_regclass('public.vendors') is null or to_regclass('public.events') is null then
+    raise notice 'vendors or events table missing: skipping vendor_events';
+    return;
+  end if;
+
+  create table if not exists public.vendor_events (
+    id         uuid primary key default gen_random_uuid(),
+    vendor_id  uuid not null references public.vendors(id) on delete cascade,
+    event_id   uuid not null references public.events(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    unique (vendor_id, event_id)
+  );
+  create index if not exists idx_vendor_events_event on public.vendor_events(event_id);
+
+  -- Copy the old single-event link, once.
+  insert into public.vendor_events (vendor_id, event_id)
+  select v.id, v.event_id from public.vendors v
+  where v.event_id is not null
+  on conflict (vendor_id, event_id) do nothing;
+
+  alter table public.vendor_events enable row level security;
+  drop policy if exists vendor_events_select on public.vendor_events;
+  drop policy if exists vendor_events_insert on public.vendor_events;
+  drop policy if exists vendor_events_update on public.vendor_events;
+  drop policy if exists vendor_events_delete on public.vendor_events;
+  create policy vendor_events_select on public.vendor_events for select to authenticated using (public.is_wedding_member());
+  create policy vendor_events_insert on public.vendor_events for insert to authenticated with check (public.can_edit_wedding());
+  create policy vendor_events_update on public.vendor_events for update to authenticated using (public.can_edit_wedding()) with check (public.can_edit_wedding());
+  create policy vendor_events_delete on public.vendor_events for delete to authenticated using (public.can_edit_wedding());
+  revoke all on public.vendor_events from anon;
+  grant select, insert, update, delete on public.vendor_events to authenticated;
+end $$;
+
+-- >>>>>>>>>> 20261208000700_tasks_expenses_events.sql
+-- =====================================================================================
+-- AV's Wedding — migration 7 of 7: tasks & expenses that cover one, several or all events,
+-- plus optional dates.
+--  * tasks.all_events / task_events (new)         : a task can belong to several events or be common to all
+--  * expenses.all_events / expense_events (new)   : same for expenses
+--  * dates & attachments optional                 : drops NOT NULL on due/expense/payment-due dates if your table forced them
+-- Additive and safe to run more than once. Existing single-event links (event_id) are copied across.
+-- =====================================================================================
+
+alter table if exists public.tasks    add column if not exists all_events boolean not null default false;
+alter table if exists public.expenses add column if not exists all_events boolean not null default false;
+
+-- Optional fields must never be forced by the database ----------------------------------
+do $$
+declare spec text[]; c text;
+begin
+  foreach spec slice 1 in array array[
+    array['tasks','due_date'], array['tasks','description'],
+    array['expenses','expense_date'], array['expenses','payment_due_date'], array['expenses','category'],
+    array['expenses','notes'], array['expenses','receipt_path'],
+    array['vendors','payment_due_date']
+  ] loop
+    if exists (select 1 from information_schema.columns
+               where table_schema='public' and table_name=spec[1] and column_name=spec[2] and is_nullable='NO') then
+      execute format('alter table public.%I alter column %I drop not null', spec[1], spec[2]);
+      raise notice '%.% is now optional', spec[1], spec[2];
+    end if;
+  end loop;
+end $$;
+
+-- Link tables ------------------------------------------------------------------------------
+do $$
+declare t text;
+begin
+  if to_regclass('public.events') is null then
+    raise notice 'events table missing: skipping task_events / expense_events';
+    return;
+  end if;
+
+  if to_regclass('public.tasks') is not null then
+    create table if not exists public.task_events (
+      id         uuid primary key default gen_random_uuid(),
+      task_id    uuid not null references public.tasks(id) on delete cascade,
+      event_id   uuid not null references public.events(id) on delete cascade,
+      created_at timestamptz not null default now(),
+      unique (task_id, event_id)
+    );
+    create index if not exists idx_task_events_event on public.task_events(event_id);
+    insert into public.task_events (task_id, event_id)
+      select id, event_id from public.tasks where event_id is not null
+      on conflict (task_id, event_id) do nothing;
+  end if;
+
+  if to_regclass('public.expenses') is not null then
+    create table if not exists public.expense_events (
+      id         uuid primary key default gen_random_uuid(),
+      expense_id uuid not null references public.expenses(id) on delete cascade,
+      event_id   uuid not null references public.events(id) on delete cascade,
+      created_at timestamptz not null default now(),
+      unique (expense_id, event_id)
+    );
+    create index if not exists idx_expense_events_event on public.expense_events(event_id);
+    insert into public.expense_events (expense_id, event_id)
+      select id, event_id from public.expenses where event_id is not null
+      on conflict (expense_id, event_id) do nothing;
+  end if;
+
+  foreach t in array array['task_events','expense_events'] loop
+    continue when to_regclass('public.' || t) is null;
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_select', t);
+    execute format('drop policy if exists %I on public.%I', t || '_insert', t);
+    execute format('drop policy if exists %I on public.%I', t || '_update', t);
+    execute format('drop policy if exists %I on public.%I', t || '_delete', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_wedding_member())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.can_edit_wedding())', t || '_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.can_edit_wedding()) with check (public.can_edit_wedding())', t || '_update', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.can_edit_wedding())', t || '_delete', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+  end loop;
+end $$;

@@ -15,7 +15,7 @@ export default function AuthScreen() {
         <div className="auth-brand"><span className="brand-mark"><Heart size={20} /></span><span>AV's Wedding</span></div>
         <div className="auth-message">
           <h1>Akshara <span>&</span> Vishal</h1>
-          <p>Every event, vendor, guest and rupee of the celebration, planned in one place.</p>
+          <p>Every event, service, guest and rupee of the celebration, planned in one place.</p>
         </div>
         <div className="auth-bottom-note"><Heart size={14} /> Made with love, for our favourite days.</div>
       </div>

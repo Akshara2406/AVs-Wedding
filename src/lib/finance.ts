@@ -1,4 +1,5 @@
 import { BUDGET_CATEGORIES } from './constants'
+import { serviceEventIds } from './eventLinks'
 import type { EventRecord, Expense, Payment, Vendor, WeddingSettings, CategoryBudget } from '../types'
 
 /**
@@ -154,15 +155,18 @@ export function computeFinance(input: Input): FinanceResult {
   const eventIds: (string | null)[] = [...events.map((e) => e.id), null]
   const byEvent: EventFinance[] = eventIds.map((eventId) => {
     const ev = events.find((e) => e.id === eventId)
-    const vs = vendors.filter((v) => (v.event_id ?? null) === eventId)
-    const es = standaloneExpenses.filter((e) => (e.event_id ?? null) === eventId)
-    const vendorContracts = vs.reduce((s, v) => s + v.agreed_amount, 0)
-    const otherExpenses = es.reduce((s, e) => s + expenseCommitted(e), 0)
-    const estimated = vs.reduce((s, v) => s + v.agreed_amount, 0) + es.reduce((s, e) => s + expenseEstimated(e), 0)
-    const paid = vs.reduce((s, v) => s + (vendorMap.get(v.id)?.paid ?? 0), 0) +
-      es.reduce((s, e) => s + (expenseMap.get(e.id)?.paid ?? 0), 0)
-    const outstanding = vs.reduce((s, v) => s + (vendorMap.get(v.id)?.outstanding ?? 0), 0) +
-      es.reduce((s, e) => s + (expenseMap.get(e.id)?.outstanding ?? 0), 0)
+    // A service that covers several events (or all events) is split equally between them, so the
+    // per-event rows always add up to the overall totals and nothing is counted twice.
+    const share = (v: { all_events: boolean; event_ids: string[] }) => { const ids = serviceEventIds(v, events); return ids.includes(eventId) ? 1 / ids.length : 0 }
+    const vs = vendors.map((v) => ({ v, w: share(v) })).filter((x) => x.w > 0)
+    const es = standaloneExpenses.map((e) => ({ e, w: share(e) })).filter((x) => x.w > 0)
+    const vendorContracts = vs.reduce((s, { v, w }) => s + v.agreed_amount * w, 0)
+    const otherExpenses = es.reduce((s, { e, w }) => s + expenseCommitted(e) * w, 0)
+    const estimated = vendorContracts + es.reduce((s, { e, w }) => s + expenseEstimated(e) * w, 0)
+    const paid = vs.reduce((s, { v, w }) => s + (vendorMap.get(v.id)?.paid ?? 0) * w, 0) +
+      es.reduce((s, { e, w }) => s + (expenseMap.get(e.id)?.paid ?? 0) * w, 0)
+    const outstanding = vs.reduce((s, { v, w }) => s + (vendorMap.get(v.id)?.outstanding ?? 0) * w, 0) +
+      es.reduce((s, { e, w }) => s + (expenseMap.get(e.id)?.outstanding ?? 0) * w, 0)
     const committed = vendorContracts + otherExpenses
     const budget = ev?.budget ?? 0
     return {

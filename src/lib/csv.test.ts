@@ -60,7 +60,7 @@ describe('guest statistics', () => {
 })
 
 describe('tasks and events', () => {
-  const t = (id: string, status: Task['status'], due: string | null): Task => ({ id, event_id: null, title: id, description: null, priority: 'medium', status, due_date: due, completed_at: null, created_at: null })
+  const t = (id: string, status: Task['status'], due: string | null): Task => ({ id, event_id: null, event_ids: [], all_events: false, title: id, description: null, priority: 'medium', status, due_date: due, completed_at: null, created_at: null })
   it('buckets tasks and computes progress', () => {
     const today = '2026-06-10'
     const s = taskStats([t('a', 'not_started', '2026-06-01'), t('b', 'in_progress', today), t('c', 'not_started', '2026-06-15'), t('d', 'completed', '2026-06-01'), t('e', 'not_started', null)], today)

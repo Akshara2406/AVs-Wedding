@@ -1,3 +1,4 @@
+import { eventsLabel } from '../../lib/eventLinks'
 import { addDaysISO, todayISO } from '../../lib/utils/format'
 import type { WeddingData } from '../../types'
 
@@ -8,10 +9,9 @@ export function upcomingDeadlines(d: WeddingData, windowDays = 30, today = today
   const limit = addDaysISO(today, windowDays)
   const out: Deadline[] = []
   const vendorName = new Map(d.vendors.map((v) => [v.id, v.name]))
-  const eventName = new Map(d.events.map((e) => [e.id, e.name]))
   for (const t of d.tasks) {
     if (t.status !== 'completed' && t.due_date && t.due_date <= limit) {
-      out.push({ id: `t${t.id}`, kind: 'task', title: t.title, sub: t.event_id ? eventName.get(t.event_id) ?? 'Task' : 'Task', date: t.due_date, overdue: t.due_date < today, section: 'tasks' })
+      out.push({ id: `t${t.id}`, kind: 'task', title: t.title, sub: eventsLabel(t, d.events, { general: 'Task' }), date: t.due_date, overdue: t.due_date < today, section: 'tasks' })
     }
   }
   for (const x of d.deliverables) {
@@ -34,7 +34,7 @@ export function paymentDeadlines(
   for (const v of d.vendors) {
     const owed = outstandingOf('vendor', v.id)
     if (v.payment_due_date && owed > 0 && v.payment_due_date <= limit) {
-      out.push({ id: `pv${v.id}`, kind: 'payment', title: `${v.name} — payment due`, sub: String(owed), date: v.payment_due_date, overdue: v.payment_due_date < today, section: 'vendors' })
+      out.push({ id: `pv${v.id}`, kind: 'payment', title: `${v.category ?? v.name} — payment due`, sub: String(owed), date: v.payment_due_date, overdue: v.payment_due_date < today, section: 'vendors' })
     }
   }
   for (const e of d.expenses) {

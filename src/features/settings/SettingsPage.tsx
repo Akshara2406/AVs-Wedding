@@ -110,7 +110,7 @@ export default function SettingsPage() {
           <div className="stack-sm">
             <label className="check"><input type="checkbox" checked={s.notify_tasks} disabled={!auth.canEdit || busy} onChange={(e) => togglePref('notify_tasks', e.target.checked)} /> Task deadlines</label>
             <label className="check"><input type="checkbox" checked={s.notify_payments} disabled={!auth.canEdit || busy} onChange={(e) => togglePref('notify_payments', e.target.checked)} /> Payment deadlines</label>
-            <label className="check"><input type="checkbox" checked={s.notify_deliverables} disabled={!auth.canEdit || busy} onChange={(e) => togglePref('notify_deliverables', e.target.checked)} /> Vendor deliverables</label>
+            <label className="check"><input type="checkbox" checked={s.notify_deliverables} disabled={!auth.canEdit || busy} onChange={(e) => togglePref('notify_deliverables', e.target.checked)} /> Service deliverables</label>
           </div>
           <p className="muted" style={{ margin: '12px 0', fontSize: 13 }}>Reminders appear when you open the app. Enable browser notifications to also get a summary pop-up on this device. Email and background push are not included.</p>
           {notifPerm === 'unsupported' ? <Badge>Not supported in this browser</Badge> : notifPerm === 'granted' ? <Badge tone="success">Browser reminders enabled</Badge> : notifPerm === 'denied' ? <Badge tone="warning">Blocked in browser settings</Badge> : <button className="btn btn-secondary btn-sm" type="button" onClick={() => void askBrowser()}>Enable browser reminders</button>}

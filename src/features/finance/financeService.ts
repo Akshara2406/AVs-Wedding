@@ -1,39 +1,76 @@
 import { deleteRow, insertRow, removeStoredFile, saveCategoryBudget, saveSettings, updateRow, uploadFile } from '../../lib/api'
 import { nullable, parseAmount, requireAmount, requireText, ValidationError } from '../../lib/validations'
+import { supabase } from '../../lib/supabase'
+import { todayISO } from '../../lib/utils/format'
 import type { Expense } from '../../types'
+import { addPayment } from './paymentService'
 
 export type ExpenseFormValues = {
-  title: string; category: string; event_id: string; vendor_id: string
-  estimated_amount: string; actual_amount: string; expense_date: string; payment_due_date: string
-  notes: string; file: File | null
+  title: string
+  category: string
+  /** Optional own category name, used when the category is "Miscellaneous". */
+  custom_category: string
+  all_events: boolean
+  event_ids: string[]
+  vendor_id: string
+  amount: string
+  expense_date: string
+  payment_due_date: string
+  notes: string
+  file: File | null
+  /** New expenses only: money already paid, and by whom. */
+  paid_amount: string
+  paid_by: string
+  paid_method: string
 }
 
 export async function saveExpense(existing: Expense | null, v: ExpenseFormValues) {
-  const estimated = requireAmount(v.estimated_amount, 'the estimated amount', { allowEmpty: true }) ?? 0
-  const actual = requireAmount(v.actual_amount, 'the actual amount', { allowEmpty: true })
-  if (estimated === 0 && actual === null) throw new ValidationError('Enter an estimated or an actual amount.')
+  const amount = requireAmount(v.amount, 'the amount', { min: 0.01 })!
+  const paid = existing ? null : requireAmount(v.paid_amount, 'the amount already paid', { allowEmpty: true })
+  if (paid != null && paid > amount) throw new ValidationError('The amount already paid cannot be more than the expense amount.')
+  const linked = Boolean(v.vendor_id)
+  const eventIds = linked || v.all_events ? [] : v.event_ids
+  const category = v.category === 'Miscellaneous' && v.custom_category.trim() ? v.custom_category.trim() : v.category
   const receipt = v.file ? await uploadFile(`receipts/expenses/${existing?.id ?? 'new'}`, v.file) : null
   const payload = {
-    title: requireText(v.title, 'Please enter the expense title.'),
-    category: nullable(v.category),
-    event_id: v.event_id || null,
+    title: requireText(v.title, 'Please enter the expense name.'),
+    category: nullable(category),
+    all_events: !linked && v.all_events,
+    event_id: eventIds.length === 1 ? eventIds[0] : null,
     vendor_id: v.vendor_id || null,
-    estimated_amount: estimated,
-    actual_amount: actual,
+    // One amount only: kept in both legacy columns so every total reads the same number.
+    estimated_amount: amount,
+    actual_amount: amount,
     expense_date: v.expense_date || null,
     payment_due_date: v.payment_due_date || null,
     notes: nullable(v.notes),
     ...(receipt ? { receipt_path: receipt } : {}),
   }
   try {
+    let id = existing?.id ?? ''
     if (existing) {
       await updateRow('expenses', existing.id, payload)
       if (receipt && existing.receipt_path) await removeStoredFile(existing.receipt_path).catch(() => {})
-    } else await insertRow('expenses', { ...payload, payment_status: 'unpaid' })
+    } else id = String((await insertRow('expenses', { ...payload, payment_status: 'unpaid' })).id)
+    await syncExpenseEvents(id, eventIds)
+    if (paid && paid > 0 && !linked) {
+      await addPayment({ kind: 'expense', id, name: payload.title, committed: amount, netPaid: 0 }, {
+        amount: String(paid), date: v.expense_date || todayISO(), payment_type: paid >= amount ? 'final' : 'advance',
+        payment_method: v.paid_method, payer_name: v.paid_by, reference_number: '', notes: '', file: null,
+      }, [])
+    }
   } catch (e) {
     if (receipt) await removeStoredFile(receipt).catch(() => {})
     throw e
   }
+}
+
+async function syncExpenseEvents(expenseId: string, eventIds: string[]) {
+  const { error: delErr } = await supabase.from('expense_events').delete().eq('expense_id', expenseId)
+  if (delErr) throw new Error(delErr.message)
+  if (!eventIds.length) return
+  const { error } = await supabase.from('expense_events').insert(eventIds.map((event_id) => ({ expense_id: expenseId, event_id })))
+  if (error) throw new Error(error.message)
 }
 
 export async function deleteExpense(e: Expense) {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { serviceInEvent } from '../../lib/eventLinks'
 import { CalendarDays, Plus, RefreshCw } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/common/ui'
 import { useAction } from '../../hooks/useAction'
@@ -28,12 +29,12 @@ export default function EventsPage() {
   }
 
   const remove = async (event: EventRecord) => {
-    const linked = data.vendors.filter((v) => v.event_id === event.id).length + data.tasks.filter((t) => t.event_id === event.id).length +
+    const linked = data.vendors.filter((v) => serviceInEvent(v, event.id, data.events)).length + data.tasks.filter((t) => serviceInEvent(t, event.id, data.events)).length +
       data.expenses.filter((x) => x.event_id === event.id).length + data.invitations.filter((i) => i.event_id === event.id).length
     const ok = await confirm({
       title: `Delete "${event.name}"?`, danger: true, confirmLabel: 'Delete event',
       message: linked
-        ? `This removes the event. ${linked} linked vendor, task, expense and invitation record(s) will be kept where possible (unlinked from this event) — guest invitations to this event are removed. This cannot be undone.`
+        ? `This removes the event. ${linked} linked service, task, expense and invitation record(s) will be kept where possible (unlinked from this event) — guest invitations to this event are removed. This cannot be undone.`
         : 'This event has no linked records. This cannot be undone.',
     })
     if (ok && (await run(() => deleteEvent(event.id), 'Event deleted.'))) setSelectedId(null)
@@ -58,7 +59,7 @@ export default function EventsPage() {
       ) : (
         <div className="events-grid">
           {data.events.map((event) => {
-            const tasks = data.tasks.filter((t) => t.event_id === event.id)
+            const tasks = data.tasks.filter((t) => serviceInEvent(t, event.id, data.events))
             return (
               <EventCard key={event.id} event={event} canEdit={canEdit} busy={busy}
                 finance={finance.byEvent.find((f) => f.eventId === event.id)}

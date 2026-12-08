@@ -20,9 +20,15 @@ export type EventRecord = {
   created_at: string | null
 }
 
+/** A booked service (photography, makeup, catering…) and the provider who delivers it. Stored in the `vendors` table. */
 export type Vendor = {
   id: string
+  /** Legacy single-event link. Kept in sync with `event_ids` when exactly one event is chosen. */
   event_id: string | null
+  /** Events this service covers (from the `vendor_events` table). Empty + !all_events = not assigned. */
+  event_ids: string[]
+  /** True when the service applies to every event (including events added later). */
+  all_events: boolean
   name: string
   category: string | null
   contact_person: string | null
@@ -74,6 +80,9 @@ export type Expense = {
   title: string
   category: string | null
   event_id: string | null
+  /** Events this expense covers (from `expense_events`). Empty + !all_events = shared / not assigned. */
+  event_ids: string[]
+  all_events: boolean
   vendor_id: string | null
   estimated_amount: number
   actual_amount: number | null
@@ -93,6 +102,9 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type Task = {
   id: string
   event_id: string | null
+  /** Events this task belongs to (from `task_events`). Empty + !all_events = general task. */
+  event_ids: string[]
+  all_events: boolean
   title: string
   description: string | null
   priority: TaskPriority

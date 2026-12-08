@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { eventsLabel, inEvent, isGeneral } from '../../lib/eventLinks'
 import { AlertTriangle, CalendarClock, CheckCircle2, ListChecks, Plus, RefreshCw, Search, Sun } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState, PageHeader, Progress, StatCard } from '../../components/common/ui'
 import { useAction } from '../../hooks/useAction'
@@ -33,11 +34,10 @@ export default function TasksPage() {
 
   const today = todayISO()
   const stats = taskStats(data.tasks, today)
-  const eventName = useMemo(() => new Map(data.events.map((e) => [e.id, e.name])), [data.events])
 
   const filtered = useMemo(() => data.tasks.filter((t) => {
     if (q && !`${t.title} ${t.description ?? ''}`.toLowerCase().includes(q.toLowerCase())) return false
-    if (event && (event === 'none' ? t.event_id : t.event_id !== event)) return false
+    if (event && (event === 'none' ? !isGeneral(t, data.events) : !inEvent(t, event, data.events))) return false
     if (status && t.status !== status) return false
     if (priority && t.priority !== priority) return false
     if (due) {
@@ -50,7 +50,7 @@ export default function TasksPage() {
       if (due === 'later') return d > addDaysISO(today, 7)
     }
     return true
-  }), [data.tasks, q, event, status, priority, due, today])
+  }), [data.tasks, data.events, q, event, status, priority, due, today])
 
   const sortOpen = (a: Task, b: Task) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
   const open = filtered.filter((t) => t.status !== 'completed').sort(sortOpen)
@@ -96,9 +96,9 @@ export default function TasksPage() {
       <section className="card" style={{ marginTop: 20 }}>
         <div className="card-head"><div><p className="eyebrow">EVENT-WISE</p><h3>Task breakdown</h3></div></div>
         <div className="card-grid grid-2">
-          {data.events.map((e) => { const l = data.tasks.filter((t) => t.event_id === e.id); const d = l.filter((t) => t.status === 'completed').length
+          {data.events.map((e) => { const l = data.tasks.filter((t) => inEvent(t, e.id, data.events)); const d = l.filter((t) => t.status === 'completed').length
             return <Progress key={e.id} label={e.name} value={pct(d, l.length)} right={`${d}/${l.length}`} /> })}
-          {(() => { const l = data.tasks.filter((t) => !t.event_id); const d = l.filter((t) => t.status === 'completed').length
+          {(() => { const l = data.tasks.filter((t) => isGeneral(t, data.events)); const d = l.filter((t) => t.status === 'completed').length
             return l.length ? <Progress label="General" value={pct(d, l.length)} right={`${d}/${l.length}`} /> : null })()}
         </div>
         {data.events.length === 0 && data.tasks.length === 0 && <p className="muted">Add events and tasks to see the breakdown.</p>}
@@ -120,7 +120,7 @@ export default function TasksPage() {
           <h3>{g.icon}{g.title} <span className="pill-count">{g.tasks.length}</span></h3>
           <div className="task-list">
             {g.tasks.map((t) => (
-              <TaskCard key={t.id} task={t} eventName={t.event_id ? eventName.get(t.event_id) : undefined} canEdit={canEdit} busy={busy}
+              <TaskCard key={t.id} task={t} eventName={isGeneral(t, data.events) ? undefined : eventsLabel(t, data.events, { short: true })} canEdit={canEdit} busy={busy}
                 checklist={data.checklist.filter((c) => c.task_id === t.id)} onToggle={() => toggle(t)}
                 onOpen={() => setViewId(t.id)} onEdit={() => setEditing(t)} onDelete={() => void remove(t)} />
             ))}
@@ -128,7 +128,7 @@ export default function TasksPage() {
         </section>
       ))}
 
-      {viewing && editing === undefined && <TaskDetail task={viewing} eventName={viewing.event_id ? eventName.get(viewing.event_id) : undefined} onClose={() => setViewId(null)} onEdit={() => setEditing(viewing)} />}
+      {viewing && editing === undefined && <TaskDetail task={viewing} eventName={isGeneral(viewing, data.events) ? undefined : eventsLabel(viewing, data.events)} onClose={() => setViewId(null)} onEdit={() => setEditing(viewing)} />}
       {editing !== undefined && <TaskForm task={editing} events={data.events} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
     </div>
   )

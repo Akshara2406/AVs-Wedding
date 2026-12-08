@@ -46,10 +46,17 @@ export const toEvent = (r: Row): EventRecord => ({
   created_at: str(r.created_at),
 })
 
-export const toVendor = (r: Row): Vendor => ({
-  id: String(r.id),
-  event_id: str(r.event_id),
-  name: String(r.name ?? 'Unnamed vendor'),
+export const toVendor = (r: Row, links: Map<string, string[]> = new Map()): Vendor => {
+  const id = String(r.id)
+  const legacy = str(r.event_id)
+  const linked = links.get(id) ?? []
+  const event_ids = linked.length ? linked : legacy ? [legacy] : []
+  return {
+  id,
+  event_id: legacy,
+  event_ids,
+  all_events: r.all_events === true,
+  name: String(r.name ?? 'Unnamed service'),
   category: str(r.category),
   contact_person: str(r.contact_person),
   phone: str(r.phone),
@@ -59,7 +66,8 @@ export const toVendor = (r: Row): Vendor => ({
   payment_due_date: dateOnly(r.payment_due_date),
   notes: str(r.notes),
   created_at: str(r.created_at),
-})
+  }
+}
 
 export const toDeliverable = (r: Row): VendorDeliverable => ({
   id: String(r.id),
@@ -87,13 +95,18 @@ export const toPayment = (r: Row): Payment => ({
   created_at: str(r.created_at),
 })
 
-export const toExpense = (r: Row): Expense => {
+export const toExpense = (r: Row, links: Map<string, string[]> = new Map()): Expense => {
   const actual = first(r, 'actual_amount', 'amount')
+  const id = String(r.id)
+  const legacy = str(r.event_id)
+  const linked = links.get(id) ?? []
   return {
-    id: String(r.id),
+    id,
     title: String(first(r, 'title', 'description', 'name') ?? 'Untitled expense'),
     category: str(r.category),
-    event_id: str(r.event_id),
+    event_id: legacy,
+    event_ids: linked.length ? linked : legacy ? [legacy] : [],
+    all_events: r.all_events === true,
     vendor_id: str(r.vendor_id),
     estimated_amount: num(first(r, 'estimated_amount', 'estimated')),
     actual_amount: actual === null ? null : num(actual),
@@ -106,15 +119,20 @@ export const toExpense = (r: Row): Expense => {
   }
 }
 
-export const toTask = (r: Row): Task => {
+export const toTask = (r: Row, links: Map<string, string[]> = new Map()): Task => {
+  const id = String(r.id)
+  const legacy = str(r.event_id)
+  const linked = links.get(id) ?? []
   const rawStatus = String(first(r, 'status') ?? '').toLowerCase()
   const doneFlag = r.is_completed === true || r.completed === true || r.is_done === true
   let status = oneOf(TASK_STATUSES, rawStatus, 'not_started')
   if (['done', 'complete', 'finished'].includes(rawStatus) || doneFlag) status = 'completed'
   if (['doing', 'started', 'inprogress'].includes(rawStatus)) status = 'in_progress'
   return {
-    id: String(r.id),
-    event_id: str(r.event_id),
+    id,
+    event_id: legacy,
+    event_ids: linked.length ? linked : legacy ? [legacy] : [],
+    all_events: r.all_events === true,
     title: String(r.title ?? 'Untitled task'),
     description: str(r.description),
     priority: oneOf(TASK_PRIORITIES, r.priority, 'medium'),

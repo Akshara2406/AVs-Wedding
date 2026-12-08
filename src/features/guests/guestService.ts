@@ -66,6 +66,14 @@ export async function saveGuest(id: string | null, v: GuestFormValues, drafts: I
 
 export const deleteGuest = (id: string) => deleteRow('guests', id)
 
+/** One-tap "invitation sent / not sent" for a single event invitation. */
+export async function setInvitationSent(inv: Invitation, sent: boolean) {
+  await updateRow('guest_event_invitations', inv.id, {
+    invitation_status: sent ? 'sent' : 'not_sent',
+    invitation_sent_date: sent ? (inv.invitation_sent_date ?? new Date().toISOString().slice(0, 10)) : null,
+  })
+}
+
 export async function bulkInvite(guests: Guest[], eventId: string, existing: Invitation[]) {
   const have = new Set(existing.filter((i) => i.event_id === eventId).map((i) => i.guest_id))
   const rows = guests.filter((g) => !have.has(g.id)).map((g) => ({

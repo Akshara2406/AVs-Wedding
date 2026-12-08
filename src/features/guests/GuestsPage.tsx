@@ -1,17 +1,16 @@
 import { Fragment, useMemo, useState } from 'react'
 import { CheckCircle2, Clock, Download, Mail, Pencil, Plus, RefreshCw, Search, Trash2, Upload, UserCheck, Users, UserX } from 'lucide-react'
-import { Badge, EmptyState, ErrorState, LoadingState, PageHeader, StatCard, StatusBadge } from '../../components/common/ui'
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatCard, StatusBadge } from '../../components/common/ui'
 import { useAction } from '../../hooks/useAction'
 import { useAuth } from '../../hooks/authContext'
 import { useWedding } from '../../hooks/dataContext'
 import { useConfirm } from '../../hooks/uiContext'
 import { label } from '../../lib/constants'
-import { toneFor } from '../../lib/badges'
 import { guestStats } from '../../lib/stats'
 import { RSVP_STATUSES, type Guest } from '../../types'
 import GuestForm from './GuestForm'
 import GuestImport from './GuestImport'
-import { bulkInvite, deleteGuest, exportGuests, exportInvitations, saveGuest, type GuestFormValues, type InviteDraft } from './guestService'
+import { bulkInvite, deleteGuest, exportGuests, exportInvitations, saveGuest, setInvitationSent, type GuestFormValues, type InviteDraft } from './guestService'
 import './guests.css'
 
 export default function GuestsPage() {
@@ -24,6 +23,7 @@ export default function GuestsPage() {
   const [q, setQ] = useState('')
   const [event, setEvent] = useState('')
   const [rsvp, setRsvp] = useState('')
+  const [sentFilter, setSentFilter] = useState('')
   const [group, setGroup] = useState('')
   const [byFamily, setByFamily] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -50,6 +50,11 @@ export default function GuestsPage() {
     if (q && !`${g.name} ${g.email ?? ''} ${g.phone ?? ''} ${g.family_group ?? ''}`.toLowerCase().includes(q.toLowerCase())) return false
     if (event === 'none' ? invitesOf.get(g.id)?.length : event && !invitesOf.get(g.id)?.some((i) => i.event_id === event)) return false
     if (rsvp && overallRsvp(g) !== rsvp) return false
+    if (sentFilter) {
+      const relevant = (invitesOf.get(g.id) ?? []).filter((i) => !event || event === 'none' || i.event_id === event)
+      const has = relevant.some((i) => i.invitation_status === (sentFilter === 'sent' ? 'sent' : 'not_sent'))
+      if (!has) return false
+    }
     if (group && g.family_group !== group) return false
     return true
   })
@@ -85,7 +90,14 @@ export default function GuestsPage() {
         <td data-label="Contact"><span>{g.phone ?? '—'}</span>{g.email && <span className="cell-sub">{g.email}</span>}</td>
         <td data-label="Invited to">
           {inv.length === 0 ? <span className="muted">Not invited</span> : (
-            <span className="event-chips">{inv.map((i) => <Badge key={i.id} tone={toneFor(i.rsvp_status)}>{eventName.get(i.event_id)}{i.invitation_status === 'sent' ? ' ✓' : ''}</Badge>)}</span>
+            <span className="event-chips">{inv.map((i) => {
+              const sent = i.invitation_status === 'sent'
+              const text = `${eventName.get(i.event_id) ?? 'Event'} · ${sent ? 'Sent ✓' : 'Not sent'}`
+              return canEdit
+                ? <button key={i.id} type="button" className={`invite-chip ${sent ? 'sent' : 'unsent'}`} disabled={busy} title={sent ? 'Click to mark as not sent' : 'Click to mark invitation as sent'} aria-pressed={sent}
+                    onClick={() => void run(() => setInvitationSent(i, !sent), sent ? 'Marked as not sent.' : 'Marked as sent.')}>{text}</button>
+                : <span key={i.id} className={`invite-chip ${sent ? 'sent' : 'unsent'}`}>{text}</span>
+            })}</span>
           )}
         </td>
         <td data-label="RSVP"><StatusBadge status={overallRsvp(g)} /></td>
@@ -108,7 +120,7 @@ export default function GuestsPage() {
 
   return (
     <div className="page">
-      <PageHeader eyebrow="THE PEOPLE WE LOVE" title="Guests & invitations" lede="Invite each guest only to the celebrations they're part of and track every RSVP."
+      <PageHeader eyebrow="THE PEOPLE WE LOVE" title="Guests & invitations" lede="Add guests, tick which events they are invited to, and mark each invitation as sent. RSVPs are tracked here too."
         actions={<>
           <button className="icon-btn" type="button" onClick={() => void reload()} disabled={loading} aria-label="Refresh guests"><RefreshCw size={17} /></button>
           <button className="btn btn-secondary" type="button" onClick={() => exportGuests(data.guests, data.invitations, data.events)} disabled={!data.guests.length}><Download size={16} /> Export</button>
@@ -141,6 +153,7 @@ export default function GuestsPage() {
       <div className="toolbar" style={{ marginTop: 24 }}>
         <div className="search"><Search size={16} /><input type="search" placeholder="Search name, phone, email, family…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search guests" /></div>
         <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Filter by event"><option value="">All events</option>{data.events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}<option value="none">Not invited</option></select>
+        <select value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} aria-label="Filter by invitation sent"><option value="">Any invitation status</option><option value="unsent">Invitation not sent yet</option><option value="sent">Invitation sent</option></select>
         <select value={rsvp} onChange={(e) => setRsvp(e.target.value)} aria-label="Filter by RSVP"><option value="">Any RSVP</option>{RSVP_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
         <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Filter by family"><option value="">All families</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
         <label className="check"><input type="checkbox" checked={byFamily} onChange={(e) => setByFamily(e.target.checked)} /> Group by family</label>

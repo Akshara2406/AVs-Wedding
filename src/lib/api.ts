@@ -29,7 +29,7 @@ async function selectOptional(table: string, warnings: string[]) {
 
 export async function loadWeddingData(): Promise<LoadResult> {
   const warnings: string[] = []
-  const [events, vendors, deliverables, payments, expenses, tasks, checklist, guests, invitations, settingsRows, catRows] =
+  const [events, vendors, deliverables, payments, expenses, tasks, checklist, guests, invitations, settingsRows, catRows, vendorEventRows, taskEventRows, expenseEventRows] =
     await Promise.all([
       selectAll('events', { column: 'event_date' }),
       selectAll('vendors', { column: 'name' }),
@@ -42,7 +42,22 @@ export async function loadWeddingData(): Promise<LoadResult> {
       selectAll('guest_event_invitations'),
       selectOptional('wedding_settings', warnings),
       selectOptional('category_budgets', warnings),
+      selectOptional('vendor_events', warnings),
+      selectOptional('task_events', warnings),
+      selectOptional('expense_events', warnings),
     ])
+
+  const linkMap = (rows: Row[], key: string) => {
+    const m = new Map<string, string[]>()
+    for (const r of rows) {
+      const a = String(r[key] ?? ''), e = String(r.event_id ?? '')
+      if (a && e) m.set(a, [...(m.get(a) ?? []), e])
+    }
+    return m
+  }
+  const vendorLinks = linkMap(vendorEventRows, 'vendor_id')
+  const taskLinks = linkMap(taskEventRows, 'task_id')
+  const expenseLinks = linkMap(expenseEventRows, 'expense_id')
 
   const categoryBudgets: CategoryBudget[] = catRows.map((r) => ({
     category: String(r.category ?? ''),
@@ -53,11 +68,11 @@ export async function loadWeddingData(): Promise<LoadResult> {
     warnings,
     data: {
       events: events.map(toEvent),
-      vendors: vendors.map(toVendor),
+      vendors: vendors.map((r) => toVendor(r, vendorLinks)),
       deliverables: deliverables.map(toDeliverable),
       payments: payments.map(toPayment).sort((a, b) => b.date.localeCompare(a.date)),
-      expenses: expenses.map(toExpense),
-      tasks: tasks.map(toTask),
+      expenses: expenses.map((r) => toExpense(r, expenseLinks)),
+      tasks: tasks.map((r) => toTask(r, taskLinks)),
       checklist: checklist.map(toChecklistItem).sort((a, b) => a.sort_order - b.sort_order),
       guests: guests.map(toGuest).sort((a, b) => a.name.localeCompare(b.name)),
       invitations: invitations.map(toInvitation),
