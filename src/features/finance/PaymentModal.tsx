@@ -23,7 +23,7 @@ export default function PaymentModal({ target, existing, defaultPayer = '', init
   const [v, setV] = useState<PaymentFormValues>({
     amount: initialType === 'final' ? String(Math.max(0, target.committed - target.netPaid) || '') : '', date: todayISO(),
     payment_type: initialType ?? (target.netPaid > 0 ? 'partial' : 'advance'),
-    payment_method: 'UPI', payer_name: defaultPayer, reference_number: '', notes: '', file: null,
+    payment_method: 'UPI', payer_name: defaultPayer, reference_number: '', notes: '', file: null, next_due_date: target.dueDate ?? '',
   })
   const set = <K extends keyof PaymentFormValues>(k: K, val: PaymentFormValues[K]) => setV((c) => ({ ...c, [k]: val }))
 
@@ -57,8 +57,9 @@ export default function PaymentModal({ target, existing, defaultPayer = '', init
         )}
         <Field label="Date" required><input type="date" value={v.date} onChange={(e) => set('date', e.target.value)} required /></Field>
         <Field label="Method"><select value={v.payment_method} onChange={(e) => set('payment_method', e.target.value)}>{PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></Field>
-        <Field label="Paid by" hint="Pick a name used before or type a new one."><input list="payer-names" value={v.payer_name} onChange={(e) => set('payer_name', e.target.value)} placeholder="Who paid?" />
+        <Field label="Paid by" required hint="Who made this payment? Pick a name used before or type a new one."><input list="payer-names" value={v.payer_name} onChange={(e) => set('payer_name', e.target.value)} placeholder="Who paid?" required />
           <datalist id="payer-names">{payers.map((p) => <option key={p} value={p} />)}</datalist></Field>
+        {target.committed > 0 && v.payment_type !== 'refund' && <Field label="Next payment due by (optional)" hint="Saved on this item and shown in Next 5 things."><input type="date" value={v.next_due_date} onChange={(e) => set('next_due_date', e.target.value)} /></Field>}
         <Field label="Reference / UTR"><input value={v.reference_number} onChange={(e) => set('reference_number', e.target.value)} placeholder="Transaction ID" /></Field>
         <Field label="Receipt (PDF or image)" full hint={`Optional · up to ${MAX_FILE_BYTES / 1024 / 1024} MB · stored privately`}>
           <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" onChange={(e) => set('file', e.target.files?.[0] ?? null)} />

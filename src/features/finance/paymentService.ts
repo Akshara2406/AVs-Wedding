@@ -1,4 +1,4 @@
-import { deleteRow, insertRow, removeStoredFile, uploadFile } from '../../lib/api'
+import { deleteRow, insertRow, updateRow, removeStoredFile, uploadFile } from '../../lib/api'
 import { signedAmount } from '../../lib/finance'
 import { nullable, requireAmount, ValidationError } from '../../lib/validations'
 import { PAYMENT_TYPES, type Payment, type PaymentType } from '../../types'
@@ -9,6 +9,8 @@ export type PaymentTarget = {
   name: string
   committed: number
   netPaid: number
+  /** Current "payment due by" date of the service / expense, if any. */
+  dueDate?: string | null
 }
 
 export type PaymentFormValues = {
@@ -20,11 +22,14 @@ export type PaymentFormValues = {
   reference_number: string
   notes: string
   file: File | null
+  /** Optional: when the next payment is due. Saved on the service / expense. */
+  next_due_date: string
 }
 
 /** Throws ValidationError if the payment would make the balance inconsistent. */
 export function validatePayment(target: PaymentTarget, v: PaymentFormValues, existing: Payment[]) {
   const amount = requireAmount(v.amount, 'the amount', { min: 0.01 })!
+  if (!v.payer_name.trim()) throw new ValidationError('Please enter who paid (the payee).')
   if (!v.date) throw new ValidationError('Please select the payment date.')
   if (!(PAYMENT_TYPES as readonly string[]).includes(v.payment_type)) throw new ValidationError('Choose a payment type.')
 
@@ -66,6 +71,9 @@ export async function addPayment(target: PaymentTarget, v: PaymentFormValues, ex
       notes: nullable(v.notes),
       receipt_path: receipt,
     })
+    if (v.next_due_date && v.next_due_date !== (target.dueDate ?? '')) {
+      await updateRow(target.kind === 'vendor' ? 'vendors' : 'expenses', target.id, { payment_due_date: v.next_due_date })
+    }
   } catch (e) {
     if (receipt) await removeStoredFile(receipt).catch(() => {})
     throw e

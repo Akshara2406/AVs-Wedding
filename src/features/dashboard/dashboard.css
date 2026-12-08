@@ -4,6 +4,7 @@
 .dash-next:hover strong { color: var(--berry); }
 .dash-when { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .dash-when.over { color: var(--danger); }
-.dash-spent .progress { margin-top: 6px; max-width: 220px; }
+.dash-spent { text-align: right; }
+.dash-spent .progress { margin: 6px 0 0 auto; max-width: 220px; }
 @media (max-width: 900px) { .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .dash-spent .progress { max-width: none; } .responsive .data-table td.dash-spent { display: block; text-align: left; } }
+@media (max-width: 760px) { .dash-spent .progress { max-width: none; } .responsive .data-table td.dash-spent { display: block; text-align: right; } }

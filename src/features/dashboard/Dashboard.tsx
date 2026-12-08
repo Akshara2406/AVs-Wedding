@@ -92,7 +92,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
         {events.length === 0 ? <p className="muted">Create your events to see them here.</p> : (
           <div className="table-wrap responsive" style={{ border: 0 }}>
             <table className="data-table">
-              <thead><tr><th>Event</th><th>Spent</th><th className="right">Tasks done</th><th className="right">Guests invited</th></tr></thead>
+              <thead><tr><th>Event</th><th className="right">Spent</th><th className="right">Tasks done</th><th className="right">Guests invited</th></tr></thead>
               <tbody>
                 {events.map((e) => {
                   const f = finance.byEvent.find((x) => x.eventId === e.id)
@@ -102,7 +102,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (s: SectionId) =
                   return (
                     <tr key={e.id}>
                       <td className="cell-title" data-label="Event"><span className="cell-main">{e.name}</span><span className="cell-sub">{e.event_date ? `${formatDate(e.event_date)} · ${relativeDue(e.event_date)}` : 'Date not set'}</span></td>
-                      <td data-label="Spent" className="dash-spent">
+                      <td data-label="Spent" className="dash-spent right">
                         <span className="num">{money(f?.committed)}{e.budget > 0 ? <span className="muted"> of {money(e.budget)}</span> : ''}</span>
                         {e.budget > 0 && <Progress value={pct(f?.committed ?? 0, e.budget)} tone={f?.overBudget ? 'danger' : undefined} />}
                       </td>

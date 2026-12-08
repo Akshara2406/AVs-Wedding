@@ -175,7 +175,7 @@ export default function VendorsPage() {
       {editing !== undefined && <VendorForm vendor={editing} events={data.events} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
       {paying && selected && (
         <PaymentModal initialType={paying} defaultPayer={displayName} existing={data.payments.filter((p) => p.vendor_id === selected.id)} onClose={() => setPaying(null)}
-          target={{ kind: 'vendor', id: selected.id, name: selected.category ? `${selected.category} (${selected.name})` : selected.name, committed: selected.agreed_amount, netPaid: vf?.paid ?? 0 }} />
+          target={{ kind: 'vendor', id: selected.id, name: selected.category ? `${selected.category} (${selected.name})` : selected.name, committed: selected.agreed_amount, netPaid: vf?.paid ?? 0, dueDate: selected.payment_due_date }} />
       )}
     </div>
   )

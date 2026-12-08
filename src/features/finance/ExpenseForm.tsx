@@ -3,17 +3,13 @@ import { Info, Save } from 'lucide-react'
 import EventPicker from '../../components/common/EventPicker'
 import Field from '../../components/common/Field'
 import Modal from '../../components/modals/Modal'
-import { useWedding } from '../../hooks/dataContext'
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from '../../lib/constants'
-import { knownPayers } from '../../lib/payers'
+import { EXPENSE_CATEGORIES } from '../../lib/constants'
 import type { EventRecord, Expense, Vendor } from '../../types'
 import type { ExpenseFormValues } from './financeService'
 
-type Props = { expense: Expense | null; events: EventRecord[]; vendors: Vendor[]; defaultPayer?: string; saving: boolean; onClose: () => void; onSave: (v: ExpenseFormValues) => Promise<void> }
+type Props = { expense: Expense | null; events: EventRecord[]; vendors: Vendor[]; saving: boolean; onClose: () => void; onSave: (v: ExpenseFormValues) => Promise<void> }
 
-export default function ExpenseForm({ expense, events, vendors, defaultPayer = '', saving, onClose, onSave }: Props) {
-  const { data } = useWedding()
-  const payers = knownPayers(data.payments)
+export default function ExpenseForm({ expense, events, vendors, saving, onClose, onSave }: Props) {
   const known = (c: string | null) => !!c && (EXPENSE_CATEGORIES as readonly string[]).includes(c)
   const amount = expense ? (expense.actual_amount ?? expense.estimated_amount) : 0
   const [v, setV] = useState<ExpenseFormValues>({
@@ -24,7 +20,6 @@ export default function ExpenseForm({ expense, events, vendors, defaultPayer = '
     all_events: expense?.all_events ?? false, event_ids: expense ? expense.event_ids : [],
     vendor_id: expense?.vendor_id ?? '', amount: amount ? String(amount) : '',
     expense_date: expense?.expense_date ?? '', payment_due_date: expense?.payment_due_date ?? '', notes: expense?.notes ?? '', file: null,
-    paid_amount: '', paid_by: defaultPayer, paid_method: 'UPI',
   })
   const set = <K extends keyof ExpenseFormValues>(k: K, val: ExpenseFormValues[K]) => setV((c) => ({ ...c, [k]: val }))
   const submit = (e: FormEvent) => { e.preventDefault(); void onSave(v) }
@@ -63,14 +58,6 @@ export default function ExpenseForm({ expense, events, vendors, defaultPayer = '
         )}
         <Field label="Expense date (optional)"><input type="date" value={v.expense_date} onChange={(e) => set('expense_date', e.target.value)} /></Field>
         <Field label="Payment due by (optional)"><input type="date" value={v.payment_due_date} onChange={(e) => set('payment_due_date', e.target.value)} /></Field>
-        {!expense && !linked && (
-          <>
-            <Field label="Already paid? Amount (optional)" hint="Creates the payment for you."><input type="number" inputMode="decimal" min="0" step="0.01" value={v.paid_amount} onChange={(e) => set('paid_amount', e.target.value)} placeholder="0" /></Field>
-            <Field label="Paid by"><input list="payer-names" value={v.paid_by} onChange={(e) => set('paid_by', e.target.value)} placeholder="Who paid?" />
-              <datalist id="payer-names">{payers.map((p) => <option key={p} value={p} />)}</datalist></Field>
-            {v.paid_amount && <Field label="Paid via"><select value={v.paid_method} onChange={(e) => set('paid_method', e.target.value)}>{PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></Field>}
-          </>
-        )}
         <Field label={expense?.receipt_path ? 'Replace attachment (optional)' : 'Receipt / attachment (optional)'} full hint="PDF or image, up to 10 MB, stored privately."><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" onChange={(e) => set('file', e.target.files?.[0] ?? null)} /></Field>
         <Field label="Notes (optional)" full><textarea rows={2} value={v.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
       </form>

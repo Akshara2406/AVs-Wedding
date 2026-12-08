@@ -33,10 +33,10 @@ export default function PaymentPicker({ defaultPayer, onClose }: { defaultPayer:
     const [kind, id] = key.split(':')
     if (kind === 'v') {
       const s = services.find((x) => x.v.id === id); if (!s) return
-      setChosen({ type: s.paid > 0 ? 'partial' : 'advance', target: { kind: 'vendor', id, name: s.v.category ? `${s.v.category} (${s.v.name})` : s.v.name, committed: s.v.agreed_amount, netPaid: s.paid } })
+      setChosen({ type: s.paid > 0 ? 'partial' : 'advance', target: { kind: 'vendor', id, name: s.v.category ? `${s.v.category} (${s.v.name})` : s.v.name, committed: s.v.agreed_amount, netPaid: s.paid, dueDate: s.v.payment_due_date } })
     } else if (kind === 'e') {
       const x = expenses.find((y) => y.e.id === id); if (!x) return
-      setChosen({ type: x.paid > 0 ? 'partial' : 'advance', target: { kind: 'expense', id, name: x.e.title, committed: x.committed, netPaid: x.paid } })
+      setChosen({ type: x.paid > 0 ? 'partial' : 'advance', target: { kind: 'expense', id, name: x.e.title, committed: x.committed, netPaid: x.paid, dueDate: x.e.payment_due_date } })
     }
   }
 

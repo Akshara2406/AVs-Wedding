@@ -195,11 +195,11 @@ export default function BudgetPage() {
 
       {tab === 'budgets' && <BudgetEditor canEdit={canEdit} />}
 
-      {editing !== undefined && <ExpenseForm expense={editing} events={data.events} vendors={data.vendors} defaultPayer={displayName} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
+      {editing !== undefined && <ExpenseForm expense={editing} events={data.events} vendors={data.vendors} saving={busy} onClose={() => setEditing(undefined)} onSave={save} />}
       {picking && <PaymentPicker defaultPayer={displayName} onClose={() => setPicking(false)} />}
       {payFor && payFin && (
         <PaymentModal defaultPayer={displayName} existing={data.payments.filter((p) => p.expense_id === payFor.id)} onClose={() => setPayFor(null)}
-          target={{ kind: 'expense', id: payFor.id, name: payFor.title, committed: payFin.committed, netPaid: payFin.paid }} />
+          target={{ kind: 'expense', id: payFor.id, name: payFor.title, committed: payFin.committed, netPaid: payFin.paid, dueDate: payFor.payment_due_date }} />
       )}
     </div>
   )

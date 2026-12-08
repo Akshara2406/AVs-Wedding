@@ -1,9 +1,7 @@
 import { deleteRow, insertRow, removeStoredFile, saveCategoryBudget, saveSettings, updateRow, uploadFile } from '../../lib/api'
 import { nullable, parseAmount, requireAmount, requireText, ValidationError } from '../../lib/validations'
 import { supabase } from '../../lib/supabase'
-import { todayISO } from '../../lib/utils/format'
 import type { Expense } from '../../types'
-import { addPayment } from './paymentService'
 
 export type ExpenseFormValues = {
   title: string
@@ -18,16 +16,10 @@ export type ExpenseFormValues = {
   payment_due_date: string
   notes: string
   file: File | null
-  /** New expenses only: money already paid, and by whom. */
-  paid_amount: string
-  paid_by: string
-  paid_method: string
 }
 
 export async function saveExpense(existing: Expense | null, v: ExpenseFormValues) {
   const amount = requireAmount(v.amount, 'the amount', { min: 0.01 })!
-  const paid = existing ? null : requireAmount(v.paid_amount, 'the amount already paid', { allowEmpty: true })
-  if (paid != null && paid > amount) throw new ValidationError('The amount already paid cannot be more than the expense amount.')
   const linked = Boolean(v.vendor_id)
   const eventIds = linked || v.all_events ? [] : v.event_ids
   const category = v.category === 'Miscellaneous' && v.custom_category.trim() ? v.custom_category.trim() : v.category
@@ -53,12 +45,6 @@ export async function saveExpense(existing: Expense | null, v: ExpenseFormValues
       if (receipt && existing.receipt_path) await removeStoredFile(existing.receipt_path).catch(() => {})
     } else id = String((await insertRow('expenses', { ...payload, payment_status: 'unpaid' })).id)
     await syncExpenseEvents(id, eventIds)
-    if (paid && paid > 0 && !linked) {
-      await addPayment({ kind: 'expense', id, name: payload.title, committed: amount, netPaid: 0 }, {
-        amount: String(paid), date: v.expense_date || todayISO(), payment_type: paid >= amount ? 'final' : 'advance',
-        payment_method: v.paid_method, payer_name: v.paid_by, reference_number: '', notes: '', file: null,
-      }, [])
-    }
   } catch (e) {
     if (receipt) await removeStoredFile(receipt).catch(() => {})
     throw e
